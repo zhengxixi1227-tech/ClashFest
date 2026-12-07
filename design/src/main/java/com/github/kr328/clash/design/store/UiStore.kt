@@ -66,7 +66,9 @@ class UiStore(context: Context) {
 
     var themeTextScale: ThemeTextScale by store.enum(
         key = "theme_text_scale",
-        defaultValue = ThemeTextScale.Default,
+        // TV-first default: ExtraLarge (1.20x) so text is readable from the
+        // couch for users with poor eyesight. Still changeable in Settings.
+        defaultValue = ThemeTextScale.ExtraLarge,
         values = ThemeTextScale.values(),
     )
 
