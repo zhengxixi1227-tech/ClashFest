@@ -1340,6 +1340,18 @@
     <string name="remote_action_restart_core">Перезапустить ядро</string>
     <string name="remote_action_healthcheck_all">Проверить все узлы</string>
     <string name="tv_advanced_tools_title">Расширенные инструменты на ТВ</string>
+    <!-- TV v6 Yurich home -->
+    <string name="tv_tab_nodes">Узлы</string>
+    <string name="tv_metric_upload">Отдача</string>
+    <string name="tv_metric_download">Загрузка</string>
+    <string name="tv_metric_duration">Время</string>
+    <string name="tv_metric_traffic">Трафик</string>
+    <string name="tv_connect">Подключить</string>
+    <string name="tv_disconnect">Отключить</string>
+    <string name="tv_connecting">Подождите</string>
+    <string name="tv_delay_not_tested">Не проверено</string>
+    <string name="tv_delay_need_vpn">Нужен VPN</string>
+    <string name="tv_picker_layout">Вид</string>
     <string name="tv_advanced_tools_summary">Показать редакторы правил, цепочку прокси и инструменты конфига</string>
     <string name="main_open_subscription_identity_summary_tv">HWID, схема clashfest:// и диагностика</string>
     <!-- Desync-only profiles -->

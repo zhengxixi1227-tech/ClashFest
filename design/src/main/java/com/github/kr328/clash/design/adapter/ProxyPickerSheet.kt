@@ -5,8 +5,11 @@ import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.core.widget.addTextChangedListener
@@ -239,6 +242,16 @@ internal class ProxyPickerSheet(private val adapter: ProfileAdapter) {
             sheet.proxySheetEmpty.visibility = View.VISIBLE
             return null
         }
+        if (context.isTelevision()) {
+            // TV v6 Yurich right pane: no search box, no sort/filter/layout/ping strip above
+            // the list, no "tested ago" line — the group segments are the only filter. The
+            // sort / filter / layout controls live as rows on the Settings tab (they drive
+            // the hidden buttons below via performClick), and 测速 is the standalone button
+            // on the Home left pane. The subscription pill stays: it carries name + expiry.
+            (sheet.proxySheetSearch.parent as? View)?.visibility = View.GONE
+            sheet.proxySheetControlsRow.visibility = View.GONE
+            (sheet.proxySheetTestedText.parent as? View)?.visibility = View.GONE
+        }
         val picked = adapter.selection.resolvePreferredGroupFromList(profile, groupNames)
         // Open on the operator's primary group: it's the one Home and the notification show,
         // so "Change node" lands where the visible node lives.
@@ -334,6 +347,17 @@ internal class ProxyPickerSheet(private val adapter: ProfileAdapter) {
                 context.getString(R.string.profile_ping_all_short),
                 active = true,
             )
+            if (context.isTelevision()) {
+                // The Settings tab's sort/filter/layout rows mirror these buttons' text; keep
+                // them in step whenever the picker re-labels (sort cycle, filter pick, bind).
+                val root = sheet.root.rootView
+                root.findViewById<TextView>(R.id.tv_settings_sort_value)?.text =
+                    sheet.proxySheetSortButton.text
+                root.findViewById<TextView>(R.id.tv_settings_filter_value)?.text =
+                    sheet.proxySheetFilterButton.text
+                root.findViewById<TextView>(R.id.tv_settings_layout_value)?.text =
+                    sheet.proxySheetLayoutButton.text
+            }
         }
 
         // The node list is a RecyclerView (virtualized — see O-07). render() references
@@ -604,7 +628,15 @@ internal class ProxyPickerSheet(private val adapter: ProfileAdapter) {
                 .mapNotNull { it.provider }
                 .distinct()
                 .sortedWith(String.CASE_INSENSITIVE_ORDER)
-            android.widget.PopupMenu(context, anchor).apply {
+            // TV v6: the filter button lives in the hidden controls strip, so a PopupMenu
+            // anchored to it would open at the screen's top-left. Anchor to the Settings
+            // tab's filter row instead (the only way to reach it on TV).
+            val menuAnchor = if (context.isTelevision()) {
+                anchor.rootView.findViewById<View>(R.id.tv_settings_filter_row) ?: anchor
+            } else {
+                anchor
+            }
+            android.widget.PopupMenu(context, menuAnchor).apply {
                 val fixed = listOf(
                     ProxyPickerFilter.All,
                     ProxyPickerFilter.CurrentGroup,
@@ -1284,36 +1316,49 @@ internal class ProxyPickerSheet(private val adapter: ProfileAdapter) {
     }
 
     /**
-     * TV node row on one line: the protocol chips (and subtitle) sit right after the name instead of
-     * on a second line, so a row is ~48dp and the panel shows far more nodes at the same type size.
+     * TV v6 Yurich node row: two lines (name 20sp / flag+protocol 15sp), 86dp tall, a status
+     * icon at the row start, and the latency in a 76dp box on the right. The protocol chips
+     * are gone (their content moves into the second line in bindNodeRowAppearance).
      */
     private fun inlineNodeRowMeta(row: View) {
-        val title = row.findViewById<TextView>(R.id.proxy_title) ?: return
-        val firstLine = title.parent as? android.widget.LinearLayout ?: return
-        val capsule = row.findViewById<View>(R.id.proxy_proto_capsule) ?: return
-        val meta = capsule.parent as? android.widget.LinearLayout ?: return
-        if (meta.parent === firstLine) return
         val density = row.resources.displayMetrics.density
-        (meta.parent as? ViewGroup)?.removeView(meta)
-        firstLine.isBaselineAligned = false
-        firstLine.gravity = android.view.Gravity.CENTER_VERTICAL
-        firstLine.addView(
-            meta,
-            firstLine.indexOfChild(title) + 1,
-            android.widget.LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { marginStart = (10 * density).toInt() },
-        )
-        // The subtitle was a weighted 0dp filler on its own line; here it sizes to its text.
-        row.findViewById<View>(R.id.proxy_subtitle)?.let { subtitle ->
-            subtitle.layoutParams = (subtitle.layoutParams as android.widget.LinearLayout.LayoutParams).apply {
-                width = ViewGroup.LayoutParams.WRAP_CONTENT
-                weight = 0f
+        // LEFT from a node row goes back to the left pane's connect button (the D-pad's
+        // way home); the row itself is the focus stop, not the latency capsule.
+        row.nextFocusLeftId = R.id.main_power_card
+        val title = row.findViewById<TextView>(R.id.proxy_title) ?: return
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+        title.maxWidth = (380 * density).toInt()
+        row.findViewById<TextView>(R.id.proxy_subtitle)
+            ?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        row.findViewById<TextView>(R.id.proxy_delay)
+            ?.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+        // Status icon at the row start (the drawable is set per bind in ProxyNodeRowBinder).
+        val root = row as? ViewGroup ?: return
+        if (row.findViewById<View>(R.id.tv_node_status_icon) == null) {
+            val icon = ImageView(row.context).apply {
+                id = R.id.tv_node_status_icon
+                layoutParams = LinearLayout.LayoutParams(
+                    (24 * density).toInt(),
+                    (24 * density).toInt(),
+                ).apply { marginEnd = (12 * density).toInt() }
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                isFocusable = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            // After the 0-width selected_bar, before the flag card / text column.
+            root.addView(icon, 1)
+        }
+        // The latency capsule is a tap target for a single-node ping; on TV the D-pad must
+        // not stop on it (the standalone 测速 button covers ping-all) — it stays clickable
+        // for touch but is not a focus stop. The box is 76dp wide, Yurich's size.
+        row.findViewById<View>(R.id.latency_capsule)?.let { capsule ->
+            capsule.isFocusable = false
+            capsule.minimumWidth = (76 * density).toInt()
+            (capsule.layoutParams as? ViewGroup.LayoutParams)?.let {
+                it.width = (76 * density).toInt()
+                capsule.layoutParams = it
             }
         }
-        // A long name gives way to the chips rather than pushing them out of the row.
-        title.maxWidth = (170 * density).toInt()
     }
 
     private fun scrollProxyPickerToSelected(

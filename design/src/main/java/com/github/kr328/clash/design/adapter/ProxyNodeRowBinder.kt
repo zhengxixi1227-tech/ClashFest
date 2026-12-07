@@ -1,6 +1,8 @@
 package com.github.kr328.clash.design.adapter
 
+import android.content.res.ColorStateList
 import android.view.View
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.ContextCompat
 import com.github.kr328.clash.design.R
@@ -13,14 +15,36 @@ import com.github.kr328.clash.service.model.Profile
 import com.github.kr328.clash.service.model.ProxyTransportInfo
 
 /**
- * The selected row's check mark. On TV an unselected row keeps the check's room (invisible), so the
- * latency pills line up down the list instead of the selected row's sitting further left.
+ * The selected row's check mark. TV v6: the row-start status icon (see [bindTvNodeStatusIcon])
+ * shows selection, so the trailing check is gone entirely instead of holding invisible room.
  */
 internal fun View.showSelectedCheck(selected: Boolean) {
-    visibility = when {
-        selected -> View.VISIBLE
-        context.isTelevision() -> View.INVISIBLE
-        else -> View.GONE
+    if (context.isTelevision()) {
+        visibility = View.GONE
+        return
+    }
+    visibility = if (selected) View.VISIBLE else View.GONE
+}
+
+/**
+ * TV v6 Yurich row status icon (at the row start): green check when this is the connected
+ * node, cyan radio when selected but not connected, grey radio when unselected.
+ */
+private fun bindTvNodeStatusIcon(row: View, selected: Boolean, running: Boolean) {
+    val icon = row.findViewById<ImageView>(R.id.tv_node_status_icon) ?: return
+    when {
+        selected && running -> {
+            icon.setImageResource(R.drawable.ic_baseline_check)
+            icon.imageTintList = ColorStateList.valueOf(0xFF4DE59B.toInt())
+        }
+        selected -> {
+            icon.setImageResource(R.drawable.tv_radio_checked)
+            icon.imageTintList = null
+        }
+        else -> {
+            icon.setImageResource(R.drawable.tv_radio_unchecked)
+            icon.imageTintList = null
+        }
     }
 }
 
@@ -47,6 +71,7 @@ internal class ProxyNodeRowBinder(private val adapter: ProfileAdapter) {
         row.isSelected = selected
         row.findViewById<View>(R.id.selected_bar)?.visibility = if (selected) View.VISIBLE else View.INVISIBLE
         row.findViewById<View>(R.id.selected_check)?.showSelectedCheck(selected)
+        bindTvNodeStatusIcon(row, selected, adapter.clashRunning)
     }
 
     /**
@@ -92,6 +117,7 @@ internal class ProxyNodeRowBinder(private val adapter: ProfileAdapter) {
         row.findViewById<View>(R.id.selected_bar).visibility =
             if (selected) View.VISIBLE else View.INVISIBLE
         row.findViewById<View>(R.id.selected_check).showSelectedCheck(selected)
+        bindTvNodeStatusIcon(row, selected, adapter.clashRunning)
         val mainHit = row.findViewById<View>(R.id.proxy_row_main_hit)
         val tryPickNode: () -> Boolean = {
             val canPickLive = adapter.clashRunning && adapter.selection.useEngineFor(profile)
@@ -126,7 +152,16 @@ internal class ProxyNodeRowBinder(private val adapter: ProfileAdapter) {
     /** Latency capsule text + style; a node with a single-node test in flight shows "…". */
     private fun bindDelayCapsule(capsule: View, dot: View, delayView: TextView, proxyName: String, delayMs: Int) {
         applyDelayStyle(capsule, dot, delayView, delayMs, capsule.context)
-        delayView.text = if (adapter.isNodePingPending(proxyName)) NODE_PING_PENDING_TEXT else formatDelay(delayMs)
+        delayView.text = when {
+            adapter.isNodePingPending(proxyName) -> NODE_PING_PENDING_TEXT
+            // TV v6: no "—" — an unmeasured node reads "未检测", and with the VPN off the
+            // list says "需要 VPN" instead of pretending the nodes were tested.
+            capsule.context.isTelevision() && !adapter.clashRunning ->
+                capsule.context.getString(R.string.tv_delay_need_vpn)
+            capsule.context.isTelevision() && delayMs < 0 ->
+                capsule.context.getString(R.string.tv_delay_not_tested)
+            else -> formatDelay(delayMs)
+        }
     }
 }
 
@@ -248,6 +283,35 @@ internal fun bindNodeRowAppearance(
     }
     row.findViewById<View>(R.id.proxy_subtitle_sep).visibility =
         if (showBadge && shownSubtitle != null) View.VISIBLE else View.GONE
+
+    if (context.isTelevision()) {
+        // TV v6 Yurich row: no protocol chips, no flag icon, no city — the second line is
+        // "flag emoji + protocol" (e.g. "🇭🇰 VLESS · REALITY").
+        row.findViewById<View>(R.id.proxy_proto_capsule)?.visibility = View.GONE
+        row.findViewById<View>(R.id.proxy_subtitle_sep)?.visibility = View.GONE
+        row.findViewById<View>(R.id.proxy_flag_card)?.visibility = View.GONE
+        row.findViewById<View>(R.id.proxy_city)?.visibility = View.GONE
+        val info = transportFor()
+        val protocol = buildList {
+            if (type.group) {
+                groupTypeLabel(type)?.let { add(it) }
+            } else {
+                if (typeName != "Unknown") add(typeName.uppercase())
+                transportLabel(info, typeName)?.takeIf { it != "TCP" }?.let { add(it) }
+                when {
+                    info?.reality == true -> add("REALITY")
+                    info != null && usesTls(info, typeName) -> add("TLS")
+                }
+            }
+        }.joinToString(" · ")
+        row.findViewById<TextView>(R.id.proxy_subtitle).apply {
+            text = listOfNotNull(
+                flag?.emoji?.takeIf { it.isNotBlank() },
+                protocol.takeIf { it.isNotBlank() },
+            ).joinToString("  ")
+            visibility = if (text.isBlank()) View.GONE else View.VISIBLE
+        }
+    }
 }
 
 /** Shown in the latency capsule while a single-node test is in flight. */

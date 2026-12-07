@@ -3,10 +3,12 @@ package com.github.kr328.clash.design
 import android.content.res.ColorStateList
 import android.view.View
 import android.widget.ImageView
+import android.widget.TextView
 import androidx.core.view.doOnLayout
 import com.github.kr328.clash.design.util.FlagDrawableLoader
 import com.github.kr328.clash.design.util.FlagParser
 import com.github.kr328.clash.design.util.ParsedFlag
+import com.github.kr328.clash.design.util.isTelevision
 import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.design.util.toBytesString
 import com.github.kr328.clash.design.R
@@ -73,6 +75,17 @@ internal fun MainDesign.renderActiveProfileCard(profile: Profile?) {
     }
     binding.mainActiveNodeValue.text = cleanName ?: context.getString(R.string.main_node_choose)
     binding.mainActiveNodeRow.setOnClickListener { p?.let { openNodePicker(it) } }
+    if (context.isTelevision()) {
+        // TV v6 Yurich home: the left pane's protocol line under the node name, and the
+        // header refresh button is only enabled when the profile can be updated.
+        val protocolView = binding.root.findViewById<TextView>(R.id.tv_node_protocol)
+        val protocol = p?.let { profileAdapter.selection.resolveCurrentNodeProtocol(it) }
+        if (protocolView != null) {
+            protocolView.text = protocol.orEmpty()
+            protocolView.visibility = if (protocol.isNullOrBlank()) View.GONE else View.VISIBLE
+        }
+        binding.root.findViewById<View>(R.id.tv_header_refresh)?.isEnabled = showUpdate
+    }
 }
 
 /** Desync only: the node row shows the strategy and opens the profile's Desync settings. */

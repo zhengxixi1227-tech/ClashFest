@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- TV: a 1080p panel is ~960x540dp. Landscape.kt caps content at max(height, this), which
-         left a 540dp phone column in the middle of the TV; let content use most of the width
-         while keeping a ~30dp overscan-safe margin on each side. -->
-    <dimen name="surface_landscape_min_width">900dp</dimen>
+    <!-- TV: a 1080p panel is ~960x540dp. Landscape.kt caps content at max(height, this).
+         TV v6 (Yurich mirror): the cap is 90% of the width — 1152dp is 1728px at this TV's
+         1.5x density, i.e. 96px = 5% margins each side (v4's 900dp left ~285px black bars). -->
+    <dimen name="surface_landscape_min_width">1152dp</dimen>
 
-    <!-- Node rows in the TV side panel are one line (name + protocol chips, see
+    <!-- Node rows in the TV side panel are two lines (name + flag/protocol, see
          ProxyPickerSheet.inlineNodeRowMeta), so they can be compact and still read from the sofa. -->
-    <!-- TV v2: denser node rows so more nodes fit on one screen. -->
-    <dimen name="proxy_node_row_min_height">40dp</dimen>
+    <!-- TV v6: Yurich rows are 86dp (minHeight includes the 3dp vertical padding). -->
+    <dimen name="proxy_node_row_min_height">86dp</dimen>
     <dimen name="proxy_node_row_padding_vertical">3dp</dimen>
-    <dimen name="proxy_group_segment_min_height">30dp</dimen>
+    <!-- TV v6: Yurich filter segments are min 48dp tall. -->
+    <dimen name="proxy_group_segment_min_height">48dp</dimen>
 
     <!-- TV v4: the connect orb is the big obvious button (Yurich's connect is a large
          primary button); v2 shrank it and Wang could not find it. Back to a large orb so

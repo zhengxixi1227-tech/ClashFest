@@ -442,6 +442,41 @@ internal class ProxySelectionResolver(private val adapter: ProfileAdapter) {
         return null
     }
 
+    /**
+     * TV v6 Yurich home: the protocol of the node in use (e.g. "VLESS · REALITY"), for the
+     * left pane's protocol line. Mirrors [resolveCurrentNodeDisplayName]'s group walk; the
+     * type comes from the live engine detail when available, else the offline preview.
+     * Null when no node is selected, its type is unknown, or it is a group (URL-TEST / …).
+     */
+    internal fun resolveCurrentNodeProtocol(profile: Profile): String? {
+        val groups = groupsForSelectionSummary(profile)
+        if (groups.isEmpty()) return null
+        val preferred = selectedGroupForSummary(profile)
+        val orderedGroups = buildList {
+            preferred?.let { add(it) }
+            addAll(groups.filterNot { it == preferred })
+        }
+        for (group in orderedGroups) {
+            val name = resolvedSelectedProxyName(profile, group)
+                ?.takeIf { it.isNotBlank() } ?: continue
+            val live = adapter.proxyDetails.values.asSequence()
+                .flatMap { it.proxies }
+                .firstOrNull { it.name == name }
+            val type = live?.type ?: offlineProxyType(profile.uuid, name)
+            if (type == Proxy.Type.Unknown || type.group) continue
+            val typeName = type.name
+            val info = adapter.transportInfoByProfile[profile.uuid]?.get(name)
+            val transport = transportLabel(info, typeName)?.takeIf { it != "TCP" }
+            val security = when {
+                info?.reality == true -> "REALITY"
+                info != null && usesTls(info, typeName) -> "TLS"
+                else -> null
+            }
+            return listOfNotNull(typeName.uppercase(), transport, security).joinToString(" · ")
+        }
+        return null
+    }
+
     internal fun resolvedSelectedProxyName(profile: Profile, groupName: String): String? =
         resolvedSelectedProxyName(profile, groupName, linkedSetOf())
 

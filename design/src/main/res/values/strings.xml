@@ -1348,6 +1348,18 @@ Password: %4$s</string>
     <string name="remote_action_restart_core">Restart core</string>
     <string name="remote_action_healthcheck_all">Check all nodes</string>
     <string name="tv_advanced_tools_title">Advanced tools on TV</string>
+    <!-- TV v6 Yurich home -->
+    <string name="tv_tab_nodes">Nodes</string>
+    <string name="tv_metric_upload">Upload</string>
+    <string name="tv_metric_download">Download</string>
+    <string name="tv_metric_duration">Duration</string>
+    <string name="tv_metric_traffic">Traffic</string>
+    <string name="tv_connect">Connect</string>
+    <string name="tv_disconnect">Disconnect</string>
+    <string name="tv_connecting">Please wait</string>
+    <string name="tv_delay_not_tested">Not tested</string>
+    <string name="tv_delay_need_vpn">VPN required</string>
+    <string name="tv_picker_layout">Layout</string>
     <string name="tv_advanced_tools_summary">Show rule editors, proxy chain and config tools</string>
     <string name="main_open_subscription_identity_summary_tv">HWID, clashfest:// scheme and diagnostics</string>
     <!-- Desync-only profiles -->

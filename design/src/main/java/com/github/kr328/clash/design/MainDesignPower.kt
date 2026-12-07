@@ -9,10 +9,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.OvershootInterpolator
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import androidx.lifecycle.Lifecycle
 import com.google.android.material.R as MaterialR
 import com.github.kr328.clash.design.util.shouldAnimatePowerAmbient
+import com.github.kr328.clash.design.util.isTelevision
 import com.github.kr328.clash.design.util.resolveThemedColor
 import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.MainDesign.Request
@@ -141,6 +144,44 @@ internal fun MainDesign.applyPowerVisuals() {
         context.resolveThemedColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
     }
     binding.mainStatusLabel.setTextColor(statusTextColor)
+
+    if (context.isTelevision()) {
+        // TV v6 Yurich home: the orb is a wide rectangular button (see applyTvHomeLayout).
+        // Cyan + dark text whether idle or running; greyed while starting (double-tap guard).
+        val cyan = 0xFF29E6F6.toInt()
+        val dark = 0xFF071218.toInt()
+        val disabledBg = 0xFF19212A.toInt()
+        val disabledText = 0xFF65717D.toInt()
+        val enabled = !starting
+        button.isEnabled = enabled
+        button.backgroundTintList = ColorStateList.valueOf(if (enabled) cyan else disabledBg)
+        button.iconTint = ColorStateList.valueOf(if (enabled) dark else disabledText)
+        button.setTextColor(if (enabled) dark else disabledText)
+        button.text = context.getString(
+            when {
+                starting -> R.string.tv_connecting
+                running -> R.string.tv_disconnect
+                else -> R.string.tv_connect
+            },
+        )
+        val density = context.resources.displayMetrics.density
+        button.iconSize = (24 * density).toInt()
+        button.cornerRadius = (8 * density).toInt()
+        button.elevation = 0f
+        button.strokeWidth = 0
+        // Status word: no chip background, coloured text (green = connected).
+        val statusColor = if (running) 0xFF4DE59B.toInt() else 0xFF9CAFC1.toInt()
+        binding.mainStatusLabel.background = null
+        binding.mainStatusLabel.setTextColor(statusColor)
+        binding.root.findViewById<ImageView>(R.id.tv_status_icon)?.apply {
+            imageTintList = ColorStateList.valueOf(statusColor)
+        }
+        if (!running) {
+            binding.root.findViewById<TextView>(R.id.tv_metric_up)?.text = "0 B/s"
+            binding.root.findViewById<TextView>(R.id.tv_metric_down)?.text = "0 B/s"
+            binding.root.findViewById<TextView>(R.id.tv_metric_duration)?.text = "00:00:00"
+        }
+    }
 
     updateBreathAnimator(running, starting)
 }

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.SystemClock
 import android.view.View
+import android.widget.TextView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
@@ -127,6 +128,8 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
 
     internal var clashRunningState: Boolean = false
     internal var tunnelStartingState: Boolean = false
+    /** TV v6: when the tunnel came up (0 = not running); the left-pane duration ticks from it. */
+    internal var tvConnectedSinceMs: Long = 0
     /**
      * Breath loop for the power button + concentric rings — slow infinite
      * "ripple outwards" pulse that plays **only** while the tunnel is
@@ -351,6 +354,7 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     suspend fun setClashRunning(running: Boolean) {
         withContext(Dispatchers.Main) {
             clashRunningState = running
+            tvConnectedSinceMs = if (running) System.currentTimeMillis() else 0
             binding.clashRunning = running
             if (running) {
                 tunnelStartingState = false
@@ -378,6 +382,8 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     suspend fun setForwarded(value: Long) {
         withContext(Dispatchers.Main) {
             binding.forwarded = value.trafficTotal()
+            // TV v6: the left pane's traffic metric shows the same total.
+            binding.root.findViewById<TextView>(R.id.tv_metric_traffic)?.text = value.trafficTotal()
         }
     }
 
@@ -385,6 +391,9 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
     suspend fun setSpeed(down: String, up: String) {
         withContext(Dispatchers.Main) {
             binding.mainSpeed.text = context.getString(R.string.main_speed_fmt, down, up)
+            // TV v6: the left pane's up/down metrics (the rates arrive pre-formatted).
+            binding.root.findViewById<TextView>(R.id.tv_metric_down)?.text = "$down/s"
+            binding.root.findViewById<TextView>(R.id.tv_metric_up)?.text = "$up/s"
         }
     }
 
@@ -533,6 +542,7 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         }
         profileAdapter.bindInlinePickerIfNeeded(binding.mainInlineNodes, profile)
         binding.mainInlineNodesCard.visibility = View.VISIBLE
+        updateTvPickerSettingsRows()
     }
 
     suspend fun patchGroupSelections(selections: Map<String, String>) {
@@ -882,9 +892,11 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         binding.hasProfiles = false
         applyHomeBackgroundStyle()
         if (context.isTelevision()) {
-            applyTvNavigationRail()
+            // TV v6: no left nav rail — Yurich has none. Tabs live in the Home right pane
+            // (see applyTvHomeLayout); the rail card is hidden entirely.
+            binding.mainBottomNavCard.visibility = View.GONE
             // Settle the TV tab set (no Routing without the advanced tools) before the pager is
-            // built, so the rail doesn't show Routing for a moment and then drop it.
+            // built, so the hidden tab set is stable from the first frame.
             reconcileTabsForBrand()
         }
         setupMainPager()

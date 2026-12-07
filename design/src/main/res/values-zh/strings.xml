@@ -1270,6 +1270,18 @@
     <string name="remote_action_restart_core">重启内核</string>
     <string name="remote_action_healthcheck_all">检查所有节点</string>
     <string name="tv_advanced_tools_title">电视高级工具</string>
+    <!-- TV v6 Yurich home -->
+    <string name="tv_tab_nodes">节点</string>
+    <string name="tv_metric_upload">上传</string>
+    <string name="tv_metric_download">下载</string>
+    <string name="tv_metric_duration">时长</string>
+    <string name="tv_metric_traffic">流量</string>
+    <string name="tv_connect">连接</string>
+    <string name="tv_disconnect">断开连接</string>
+    <string name="tv_connecting">请稍候</string>
+    <string name="tv_delay_not_tested">未检测</string>
+    <string name="tv_delay_need_vpn">需要 VPN</string>
+    <string name="tv_picker_layout">布局</string>
     <string name="tv_advanced_tools_summary">显示规则编辑器、代理链和配置工具</string>
     <string name="main_open_subscription_identity_summary_tv">HWID、clashfest:// 方案与诊断</string>
     <!-- Desync-only profiles -->

@@ -6,4 +6,17 @@
     <item name="companion_tv_unpair" type="id" />
     <item name="tv_dropdown_center" type="id" />
     <item name="tv_focus_inside" type="id" />
+    <!-- TV v6 Yurich home: views created in code, found from other design files by id. -->
+    <item name="tv_node_status_icon" type="id" />
+    <item name="tv_status_icon" type="id" />
+    <item name="tv_node_protocol" type="id" />
+    <item name="tv_metric_up" type="id" />
+    <item name="tv_metric_down" type="id" />
+    <item name="tv_metric_duration" type="id" />
+    <item name="tv_metric_traffic" type="id" />
+    <item name="tv_header_refresh" type="id" />
+    <item name="tv_settings_filter_row" type="id" />
+    <item name="tv_settings_sort_value" type="id" />
+    <item name="tv_settings_filter_value" type="id" />
+    <item name="tv_settings_layout_value" type="id" />
 </resources>
