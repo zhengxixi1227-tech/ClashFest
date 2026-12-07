@@ -333,11 +333,11 @@ internal fun MainDesign.applyTvHomeLayout() {
     nodesCard.cardElevation = 0f
     nodesCard.strokeWidth = 0
     nodesCard.radius = 0f
-    // The node-list scrollbar stays visible (the list is the main content).
-    binding.mainInlineNodes.proxySheetNodesList.apply {
-        isVerticalScrollBarEnabled = true
-        isScrollbarFadingEnabled = false
-    }
+    // v8: NO visible scrollbar on the node list. v6 kept it visible and non-fading, but
+    // Android 9 on this TV has no ScrollBarDrawable in its theme, so every draw crashed
+    // in View.onDrawScrollBars() (NullPointerException: ScrollBarDrawable.mutate() on a
+    // null object reference). The list is D-pad navigated and needs no scrollbar at all.
+    binding.mainInlineNodes.proxySheetNodesList.isVerticalScrollBarEnabled = false
     val rightPane = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
     }
