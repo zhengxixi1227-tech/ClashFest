@@ -72,12 +72,12 @@ subprojects {
             // predictive back (no onBackPressed() overrides — use OnBackPressedDispatcher).
             targetSdk = 36
 
-            versionName = "4.0.0"
+            versionName = "5.0.0"
             // major * 10_000_000 + minor * 100_000 + patch * 1_000.
             // Up to 0.10.2 the major was not encoded at all (0.10.2 -> 1_002_000), which would
             // have made 1.0.0 compute to 0 and break updates — Android requires this to increase.
-            // v4: 40000000 > v3's 20000000, so v4 upgrades v3 in place (same pinned keystore).
-            versionCode = 40000000
+            // v5: 50000000 > v4's 40000000, so v5 upgrades v4 in place (same pinned keystore).
+            versionCode = 50000000
 
             resValue("string", "release_name", "v$versionName")
             resValue("integer", "release_code", "$versionCode")

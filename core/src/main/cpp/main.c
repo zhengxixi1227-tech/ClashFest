@@ -256,6 +256,38 @@ Java_com_github_kr328_clash_core_bridge_Bridge_nativeHealthCheckProxyWithCallbac
 }
 
 JNIEXPORT void JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeHandshakeDelayWithCallback(JNIEnv *env, jobject thiz,
+                                                                                 jobject callback,
+                                                                                 jstring name,
+                                                                                 jstring target,
+                                                                                 jint timeout_ms) {
+    TRACE_METHOD();
+
+    jobject _callback = new_global(callback);
+    scoped_string _name = get_string(name);
+    scoped_string _target = get_string(target);
+
+    handshakeDelayWithCallback(_callback, _name, _target, (int) timeout_ms);
+}
+
+JNIEXPORT void JNICALL
+Java_com_github_kr328_clash_core_bridge_Bridge_nativeHandshakeDelayProxyWithCallback(JNIEnv *env, jobject thiz,
+                                                                                      jobject callback,
+                                                                                      jstring group,
+                                                                                      jstring name,
+                                                                                      jstring target,
+                                                                                      jint timeout_ms) {
+    TRACE_METHOD();
+
+    jobject _callback = new_global(callback);
+    scoped_string _group = get_string(group);
+    scoped_string _name = get_string(name);
+    scoped_string _target = get_string(target);
+
+    handshakeDelayProxyWithCallback(_callback, _group, _name, _target, (int) timeout_ms);
+}
+
+JNIEXPORT void JNICALL
 Java_com_github_kr328_clash_core_bridge_Bridge_nativeHealthCheckAll(JNIEnv *env, jobject thiz) {
     TRACE_METHOD();
 

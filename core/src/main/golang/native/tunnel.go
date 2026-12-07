@@ -169,6 +169,72 @@ func healthCheckProxyWithCallback(callback unsafe.Pointer, group C.c_string, nam
 	}(C.GoString(group), C.GoString(name), C.GoString(testUrl), callback)
 }
 
+//export handshakeDelayWithCallback
+func handshakeDelayWithCallback(callback unsafe.Pointer, name C.c_string, target C.c_string, timeoutMs C.int) {
+	go func(name string, target string, timeoutMs int, callback unsafe.Pointer) {
+		completed := false
+		defer func() {
+			if r := recover(); r != nil {
+				logRecover("handshakeDelayWithCallback", r)
+				if !completed {
+					C.proxy_delay_complete(callback, marshalString(fmt.Sprintf("native panic: %v", r)))
+					C.release_object(callback)
+				}
+			}
+		}()
+
+		earlyErr := tunnel.HandshakeDelayWithCallback(name, target, timeoutMs, func(proxyName string, delayMs int, errMsg string) {
+			var errCStr *C.char
+			if errMsg != "" {
+				errCStr = marshalString(errMsg)
+			}
+			C.proxy_delay_report(callback, marshalString(proxyName), C.int(delayMs), errCStr)
+		})
+
+		var earlyErrCStr *C.char
+		if earlyErr != "" {
+			earlyErrCStr = marshalString(earlyErr)
+		}
+		C.proxy_delay_complete(callback, earlyErrCStr)
+
+		C.release_object(callback)
+		completed = true
+	}(C.GoString(name), C.GoString(target), int(timeoutMs), callback)
+}
+
+//export handshakeDelayProxyWithCallback
+func handshakeDelayProxyWithCallback(callback unsafe.Pointer, group C.c_string, name C.c_string, target C.c_string, timeoutMs C.int) {
+	go func(group string, name string, target string, timeoutMs int, callback unsafe.Pointer) {
+		completed := false
+		defer func() {
+			if r := recover(); r != nil {
+				logRecover("handshakeDelayProxyWithCallback", r)
+				if !completed {
+					C.proxy_delay_complete(callback, marshalString(fmt.Sprintf("native panic: %v", r)))
+					C.release_object(callback)
+				}
+			}
+		}()
+
+		earlyErr := tunnel.HandshakeDelayProxyWithCallback(group, name, target, timeoutMs, func(proxyName string, delayMs int, errMsg string) {
+			var errCStr *C.char
+			if errMsg != "" {
+				errCStr = marshalString(errMsg)
+			}
+			C.proxy_delay_report(callback, marshalString(proxyName), C.int(delayMs), errCStr)
+		})
+
+		var earlyErrCStr *C.char
+		if earlyErr != "" {
+			earlyErrCStr = marshalString(earlyErr)
+		}
+		C.proxy_delay_complete(callback, earlyErrCStr)
+
+		C.release_object(callback)
+		completed = true
+	}(C.GoString(group), C.GoString(name), C.GoString(target), int(timeoutMs), callback)
+}
+
 //export healthCheckAll
 func healthCheckAll() {
 	defer guard("healthCheckAll")()

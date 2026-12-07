@@ -70,4 +70,20 @@ interface IClashManager {
      * Appended last: see above.
      */
     fun queryDesyncCatalog(): String
+
+    /**
+     * Handshake-only delay test for a whole group (Mythaia HANDSHAKE method):
+     * dials each proxy to [target] ("host:port", e.g. "captive.apple.com:80")
+     * and reports the connection-establishment time — NO HTTP request. Same
+     * observer contract as [healthCheckPerProxy]: one onDelay per proxy, then
+     * onComplete. Appended last: kaidl numbers binder transactions by
+     * declaration order, so appending keeps existing codes stable.
+     */
+    suspend fun handshakeDelay(group: String, target: String, timeoutMs: Int, observer: IProxyDelayObserver)
+
+    /**
+     * Single-proxy twin of [handshakeDelay]: measures [proxy] inside [group].
+     * Appended last: see above.
+     */
+    suspend fun handshakeDelayProxy(group: String, proxy: String, target: String, timeoutMs: Int, observer: IProxyDelayObserver)
 }

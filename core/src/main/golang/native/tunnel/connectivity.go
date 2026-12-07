@@ -104,6 +104,170 @@ func HealthCheckProxyWithCallback(
 	return ""
 }
 
+// HandshakeDelayTarget is Mythaia's speed-test target: a fast, always-on
+// captive-portal host. The handshake probe dials it through the proxy and
+// stops the moment the connection is established — the target itself is never
+// sent any HTTP, so it only needs to be dialable, not a web page.
+const HandshakeDelayTarget = "captive.apple.com:80"
+
+// HandshakeDelayTimeoutMs is Mythaia's per-proxy handshake timeout (10s).
+// A proxy whose handshake takes longer than this is reported as failed.
+const HandshakeDelayTimeoutMs = 10_000
+
+// handshakeDial times a single proxy handshake: DialContext to [addr] and
+// stop the moment the connection is established. NO HTTP request is sent,
+// so the number is the handshake round-trip (TCP + TLS/Reality/protocol
+// handshake, ~40-70ms for nearby nodes) — NOT a full HTTP GET (~500ms).
+// This is Mythaia's HANDSHAKE method. It works for every proxy type the core
+// supports (VLESS Reality, mieru, Trojan, ...) because DialContext is the
+// core's own dialer, and it is real with the VPN on: the core dials on a
+// protected socket that bypasses tun0, so the tunnel cannot forge the
+// handshake the way it fakes a bare TCP connect (v2's 7-16ms bug).
+// A dead/unreachable proxy fails honestly; the caller must show timeout.
+func handshakeDial(target C.Proxy, addr C.Metadata, timeout time.Duration) (uint16, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	// Copy the metadata per dial: DialContext only reads it, but sharing one
+	// struct across the batch goroutines is not worth the risk.
+	a := addr
+	start := time.Now()
+	conn, err := target.DialContext(ctx, &a)
+	if err != nil {
+		return 0, err
+	}
+	delay := time.Since(start)
+	_ = conn.Close()
+	ms := uint16(delay.Milliseconds())
+	if ms == 0 {
+		// A zero delay means a failed test to callers, so report a test
+		// that completed in under a millisecond as 1 ms (same rule as
+		// Proxy.URLTest).
+		ms = 1
+	}
+	return ms, nil
+}
+
+// HandshakeDelayWithCallback measures every proxy of every provider in the
+// named group by handshake-dialing HandshakeDelayTarget and reports each
+// result to onDelay the moment that proxy's dial resolves. Mirrors what
+// HealthCheckWithCallback does for URLTest, but without the HTTP request —
+// so it measures ANY reachable proxy instead of only the ones whose HTTP
+// HEAD to the test URL happens to succeed (v4's engine url-test measured
+// 2 of 20 on the TV; the other 18 failed the HEAD, not the handshake).
+// onDelay is called from a goroutine; delayMs is meaningful only when
+// errMsg == "". Returns "" on success, or "group not found" / "invalid
+// group type" / "bad target address" when nothing could be measured.
+func HandshakeDelayWithCallback(
+	name string,
+	targetAddr string,
+	timeoutMs int,
+	onDelay func(proxyName string, delayMs int, errMsg string),
+) string {
+	p := tunnel.Proxies()[name]
+	if p == nil {
+		return "group not found"
+	}
+	g, ok := p.Adapter().(outboundgroup.ProxyGroup)
+	if !ok {
+		return "invalid group type"
+	}
+	var addr C.Metadata
+	if targetAddr == "" {
+		targetAddr = HandshakeDelayTarget
+	}
+	if err := addr.SetRemoteAddress(targetAddr); err != nil {
+		return "bad target address"
+	}
+	timeout := time.Duration(timeoutMs) * time.Millisecond
+	if timeout <= 0 {
+		timeout = HandshakeDelayTimeoutMs * time.Millisecond
+	}
+
+	eg := new(errgroup.Group)
+	eg.SetLimit(perGroupConcurrencyLimit)
+	for _, prov := range g.Providers() {
+		for _, target := range prov.Proxies() {
+			target := target
+			eg.Go(func() error {
+				delay, err := handshakeDial(target, addr, timeout)
+				if err != nil {
+					log.Debugln("HandshakeDelay: %q failed: %s", target.Name(), err.Error())
+					onDelay(target.Name(), 0, err.Error())
+					return nil
+				}
+				log.Debugln("HandshakeDelay: %q = %dms", target.Name(), delay)
+				onDelay(target.Name(), int(delay), "")
+				return nil
+			})
+		}
+	}
+	_ = eg.Wait()
+	return ""
+}
+
+// HandshakeDelayProxyWithCallback measures ONE proxy on demand (tap on its
+// latency capsule). Same lookup as HealthCheckProxyWithCallback: the proxy
+// is looked up inside [group] first, falling back to the global proxy map.
+// onDelay fires exactly once on success or failure; the returned string is
+// a non-empty early error only when nothing could be measured at all
+// (proxy not found / bad target address).
+func HandshakeDelayProxyWithCallback(
+	group string,
+	name string,
+	targetAddr string,
+	timeoutMs int,
+	onDelay func(proxyName string, delayMs int, errMsg string),
+) string {
+	proxies := tunnel.Proxies()
+	var target C.Proxy
+
+	if group != "" {
+		if gp := proxies[group]; gp != nil {
+			if g, ok := gp.Adapter().(outboundgroup.ProxyGroup); ok {
+			providers:
+				for _, prov := range g.Providers() {
+					for _, p := range prov.Proxies() {
+						if p.Name() != name {
+							continue
+						}
+						target = p
+						break providers
+					}
+				}
+			}
+		}
+	}
+	if target == nil {
+		target = proxies[name]
+	}
+	if target == nil {
+		log.Warnln("HandshakeDelayProxy: %q not found (group %q)", name, group)
+		return "proxy not found"
+	}
+	var addr C.Metadata
+	if targetAddr == "" {
+		targetAddr = HandshakeDelayTarget
+	}
+	if err := addr.SetRemoteAddress(targetAddr); err != nil {
+		return "bad target address"
+	}
+	timeout := time.Duration(timeoutMs) * time.Millisecond
+	if timeout <= 0 {
+		timeout = HandshakeDelayTimeoutMs * time.Millisecond
+	}
+
+	log.Debugln("HandshakeDelayProxy: testing %q via %s timeout=%s", target.Name(), targetAddr, timeout)
+	delay, err := handshakeDial(target, addr, timeout)
+	if err != nil {
+		log.Debugln("HandshakeDelayProxy: %q failed: %s", target.Name(), err.Error())
+		onDelay(target.Name(), 0, err.Error())
+		return ""
+	}
+	log.Debugln("HandshakeDelayProxy: %q = %dms", target.Name(), delay)
+	onDelay(target.Name(), int(delay), "")
+	return ""
+}
+
 // extractHealthCheckSettings pulls the configured health-check timeout off
 // a ProxyProvider so per-proxy URLTest can honour the subscription's
 // `health-check.timeout` instead of hard-coding 5s. mihomo only exposes

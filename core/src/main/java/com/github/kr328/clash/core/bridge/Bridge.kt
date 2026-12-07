@@ -32,6 +32,8 @@ object Bridge {
     external fun nativeHealthCheck(completable: CompletableDeferred<Unit>, name: String)
     external fun nativeHealthCheckWithCallback(callback: ProxyDelayCallback, name: String, testUrl: String)
     external fun nativeHealthCheckProxyWithCallback(callback: ProxyDelayCallback, group: String, name: String, testUrl: String)
+    external fun nativeHandshakeDelayWithCallback(callback: ProxyDelayCallback, name: String, target: String, timeoutMs: Int)
+    external fun nativeHandshakeDelayProxyWithCallback(callback: ProxyDelayCallback, group: String, name: String, target: String, timeoutMs: Int)
     external fun nativeHealthCheckAll()
     external fun nativeHealthCheckAutoGroups(completable: CompletableDeferred<Unit>)
     external fun nativePatchSelector(selector: String, name: String): Boolean

@@ -91,6 +91,15 @@ class ProfileAdapter(
     internal val pendingProxySelections = mutableMapOf<String, String>()
     /** Per-node ms when core is off: key `uuid|proxyName`. */
     internal val standalonePingDelays: MutableMap<String, Int> = mutableMapOf()
+    /**
+     * TV v5: per-node HANDSHAKE delay (Mythaia method) — key `uuid|proxyName`,
+     * value ms, or [Int.MAX_VALUE] when the handshake failed (honest timeout).
+     * Lives in its own map so the closing `setProxyDetails` refresh after a
+     * ping cycle (which replaces whole groups with the core's URLTest history)
+     * can never wipe a fresh handshake result. Cleared at the start of each
+     * ping cycle, patched per proxy as dials resolve.
+     */
+    internal val handshakeDelays: MutableMap<String, Int> = mutableMapOf()
 
     // A live URL-test pushes one delay per proxy. With many nodes (e.g. 200) doing a full
     // active-card rebind per push froze the UI (the expanded card re-renders every node row each
@@ -575,6 +584,32 @@ class ProfileAdapter(
             val key = "${uuid}|$name"
             if (standalonePingDelays[key] != ms) {
                 standalonePingDelays[key] = ms
+                changed = true
+            }
+        }
+        // After the write, so a pending single-node row re-resolves to the fresh value.
+        for (name in results.keys) {
+            if (completeNodePing(name)) changed = true
+        }
+        if (!changed) return
+        val i = profiles.indexOfFirst { it.uuid == uuid }
+        if (i >= 0) notifyItemChanged(i)
+    }
+
+    fun clearHandshakeDelays(uuid: UUID) {
+        val prefix = "${uuid}|"
+        if (handshakeDelays.keys.none { it.startsWith(prefix) }) return
+        handshakeDelays.keys.removeAll { it.startsWith(prefix) }
+        val i = profiles.indexOfFirst { it.uuid == uuid }
+        if (i >= 0) notifyItemChanged(i)
+    }
+
+    fun setHandshakeDelayResults(uuid: UUID, results: Map<String, Int>) {
+        var changed = false
+        for ((name, ms) in results) {
+            val key = "${uuid}|$name"
+            if (handshakeDelays[key] != ms) {
+                handshakeDelays[key] = ms
                 changed = true
             }
         }

@@ -596,6 +596,20 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
         }
     }
 
+    suspend fun clearHandshakeDelaysForProfile(uuid: UUID) {
+        withContext(Dispatchers.Main) {
+            profileAdapter.clearHandshakeDelays(uuid)
+            tabProfileAdapter.clearHandshakeDelays(uuid)
+        }
+    }
+
+    suspend fun patchHandshakeDelayResults(uuid: UUID, results: Map<String, Int>) {
+        withContext(Dispatchers.Main) {
+            profileAdapter.setHandshakeDelayResults(uuid, results)
+            tabProfileAdapter.setHandshakeDelayResults(uuid, results)
+        }
+    }
+
     /**
      * Notification "Change node" action: open the Home node picker for the active profile.
      * @return false when no active profile is known yet (cold start), so the caller can retry.

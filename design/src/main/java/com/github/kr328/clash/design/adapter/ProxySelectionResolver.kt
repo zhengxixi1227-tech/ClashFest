@@ -357,16 +357,20 @@ internal class ProxySelectionResolver(private val adapter: ProfileAdapter) {
 
     internal fun resolveProxyDelay(uuid: UUID, proxy: Proxy): Int {
         val key = "${uuid}|${proxy.name}"
+        val handshake = adapter.handshakeDelays[key]
         val standalone = adapter.standalonePingDelays[key]
         val nested = nestedGroupDelay(uuid, proxy.name)
-        // TV v4: the engine's url-test is what the row displays, the standalone probe is only
-        // a fallback. The core dials each proxy's outbound directly (real VLESS/Reality/mieru
-        // handshake on a protected socket, VPN on or off), so it measures ANY reachable node;
-        // the standalone plain-TLS probe fails Reality servers (they drop a plain ClientHello
-        // with no Reality auth), which is why v3 showed only 2 of 20. The engine test already
-        // runs in pingProfileNodes; this only changes which result the row prefers.
-        // A failed engine probe is Int.MAX_VALUE — "no result", never a fake delay.
+        // TV v5: the handshake probe (Mythaia method) is what the row
+        // displays. A handshake entry is authoritative for that node once a
+        // ping cycle ran: a real ms is the handshake round-trip (~40-70ms
+        // for nearby nodes), Int.MAX_VALUE means the handshake honestly
+        // failed ("—"). Before any cycle ran there is no entry and the row
+        // falls through to the engine's url-test delay, then the standalone
+        // probe, then nested groups. The engine's full-HTTP-GET number is
+        // never preferred over a fresh handshake result (v4 showed 518/542ms
+        // for 2 nodes and "—" for the other 18; the handshake measures all).
         return when {
+            handshake != null -> validDelay(handshake)
             validDelay(proxy.delay) >= 0 -> validDelay(proxy.delay)
             standalone != null -> standalone
             nested >= 0 -> nested

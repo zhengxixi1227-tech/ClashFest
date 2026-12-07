@@ -32,6 +32,13 @@ import java.util.concurrent.atomic.AtomicInteger
  * runtime group-tree queries.
  */
 internal class MainProxyRuntime(private val activity: MainActivity) {
+    companion object {
+        /** Mythaia's speed-test target: handshake-dial this host:port, no HTTP. */
+        private const val HANDSHAKE_TARGET = "captive.apple.com:80"
+        /** Mythaia's per-proxy handshake timeout (10s). */
+        private const val HANDSHAKE_TIMEOUT_MS = 10_000
+    }
+
     private val design: MainDesign?
         get() = activity.mainDesign
 
@@ -151,17 +158,68 @@ internal class MainProxyRuntime(private val activity: MainActivity) {
     }
 
     /**
-     * Single-node twin of [runPerProxyHealthCheck]: one URLTest for [proxy] inside [group], result
-     * pushed through the same per-proxy patch. A failed lookup (proxy not found) clears the
-     * capsule's pending state instead of leaving "…" behind.
+     * TV v5: handshake-only delay test for a whole group (Mythaia HANDSHAKE
+     * method). Dials each proxy to HANDSHAKE_TARGET and stops the moment the
+     * connection is established — NO HTTP request. Results stream into the
+     * handshake map as dials resolve; a failed dial patches Int.MAX_VALUE
+     * (honest timeout, renders "—"). This REPLACES the engine url-test for
+     * DISPLAY: the url-test's full HTTP HEAD fails for most nodes on this
+     * subscription (v4 TV: 2/20 measured, 518/542ms) while the handshake
+     * measures every reachable node at ~40-70ms. The core's own automatic
+     * url-test timer (which drives auto-select) is untouched — this is
+     * display only. The custom testUrl HTTP target does not apply to a
+     * handshake probe, which measures the connection, not a page fetch.
      */
-    private suspend fun runSingleProxyHealthCheck(group: String, proxy: String) {
+    private suspend fun runHandshakeDelayCheck(group: String, profileUuid: UUID) {
+        runCatching {
+            withClash {
+                handshakeDelay(
+                    group,
+                    HANDSHAKE_TARGET,
+                    HANDSHAKE_TIMEOUT_MS,
+                    object : IProxyDelayObserver {
+                        override fun onDelay(
+                            grp: String,
+                            proxy: String,
+                            delayMs: Int,
+                            errMsg: String,
+                        ) {
+                            // Failed handshake carries errMsg + delayMs == 0. Showing 0 would
+                            // render as "0ms" — engine convention is Int.MAX_VALUE for
+                            // unreachable, so coerce before the patch.
+                            val effective = if (errMsg.isNotEmpty()) Int.MAX_VALUE else delayMs
+                            activity.launch {
+                                activity.mainDesign?.patchHandshakeDelayResults(
+                                    profileUuid,
+                                    mapOf(proxy to effective),
+                                )
+                            }
+                        }
+
+                        override fun onComplete(error: String?) {
+                            // No-op: the outer suspend returns via await() in
+                            // ClashManager.handshakeDelay.
+                        }
+                    },
+                )
+            }
+        }
+    }
+
+    /**
+     * Single-node twin of [runHandshakeDelayCheck]: one handshake dial for
+     * [proxy] inside [group], result pushed through the same handshake map.
+     * A failed lookup (proxy not found) clears the capsule's pending state
+     * instead of leaving "…" behind.
+     */
+    private suspend fun runSingleHandshakeDelayCheck(group: String, proxy: String, profileUuid: UUID) {
         val ok = runCatching {
             withClash {
-                healthCheckProxy(
+                handshakeDelayProxy(
                     group,
                     proxy,
-                    "",
+                    HANDSHAKE_TARGET,
+                    HANDSHAKE_TIMEOUT_MS,
                     object : IProxyDelayObserver {
                         override fun onDelay(
                             grp: String,
@@ -170,20 +228,23 @@ internal class MainProxyRuntime(private val activity: MainActivity) {
                             errMsg: String,
                         ) {
                             val effective = if (errMsg.isNotEmpty()) Int.MAX_VALUE else delayMs
-                            Log.d("single ping: $grp / $proxyName -> ${delayMs}ms err='$errMsg'")
+                            Log.d("handshake ping: $grp / $proxyName -> ${delayMs}ms err='$errMsg'")
                             activity.launch {
-                                activity.mainDesign?.patchSingleProxyDelay(grp, proxyName, effective)
+                                activity.mainDesign?.patchHandshakeDelayResults(
+                                    profileUuid,
+                                    mapOf(proxyName to effective),
+                                )
                             }
                         }
 
                         override fun onComplete(error: String?) {
-                            // The outer suspend returns via await() in ClashManager.healthCheckProxy.
-                            if (error != null) Log.w("single ping: $group / $proxy failed: $error")
+                            // The outer suspend returns via await() in ClashManager.handshakeDelayProxy.
+                            if (error != null) Log.w("handshake ping: $group / $proxy failed: $error")
                         }
                     },
                 )
             }
-        }.onFailure { e -> Log.w("single ping: $group / $proxy threw", e) }.isSuccess
+        }.onFailure { e -> Log.w("handshake ping: $group / $proxy threw", e) }.isSuccess
         if (!ok) design?.clearNodePingPending(proxy)
     }
 
@@ -239,6 +300,7 @@ internal class MainProxyRuntime(private val activity: MainActivity) {
         try {
             design.setPingingProfile(profile.uuid)
             design.clearStandalonePingForProfile(profile.uuid)
+            design.clearHandshakeDelaysForProfile(profile.uuid)
             val engineReady = runCatching {
                 resolveStatusSnapshot().serviceRunning &&
                     withClash { queryProxyGroupNames(false).isNotEmpty() }
@@ -261,16 +323,24 @@ internal class MainProxyRuntime(private val activity: MainActivity) {
                     design.patchProxyDetails(primed)
                 }
                 val jobs = groupsToRefresh.map { groupName ->
-                    launch { runPerProxyHealthCheck(groupName, testUrl) }
+                    // TV v5: handshake probe (Mythaia method) replaces the
+                    // engine url-test for DISPLAY. The url-test's full HTTP
+                    // HEAD fails for most nodes on this subscription (v4 TV:
+                    // 2/20, 518/542ms); the handshake dial measures every
+                    // reachable node at ~40-70ms. The engine's own automatic
+                    // url-test timer (drives auto-select) is untouched. The
+                    // custom testUrl HTTP target does not apply to a
+                    // handshake probe, which measures the connection, not a
+                    // page fetch.
+                    launch { runHandshakeDelayCheck(groupName, profile.uuid) }
                 }
-                // TV v3: full-handshake probe (TLS handshake, or a one-byte
-                // application probe for non-TLS servers) alongside the engine's
-                // full-HTTP-GET url-test. A bare TCP connect is answered locally
-                // by the VPN tunnel when it is ON (fake 7-10ms, and it masks
-                // dead nodes); the handshake requires the server to answer, so
-                // the number is real with the VPN on or off and dead nodes
-                // honestly time out. The engine test still runs — it drives
-                // auto-select.
+                // TV v5: the standalone probe (TLS handshake, or a one-byte
+                // application probe for non-TLS servers) still runs alongside
+                // the handshake probe as a fallback. A bare TCP connect is
+                // answered locally by the VPN tunnel when it is ON (fake
+                // 7-10ms, and it masks dead nodes); the handshake requires
+                // the server to answer, so the number is real with the VPN
+                // on or off and dead nodes honestly time out.
                 val tcpTargets = linkedSetOf<String>()
                 tcpTargets += nodeNames
                 for (detail in primed.values) {
@@ -331,10 +401,11 @@ internal class MainProxyRuntime(private val activity: MainActivity) {
             val activeUuid = withProfile { queryActive()?.uuid }
             Log.d("single ping: request $group / $proxy engineReady=$engineReady active=$activeUuid profile=${profile.uuid}")
             if (engineReady && activeUuid == profile.uuid) {
-                // TV v3: full-handshake probe (see pingProfileNodes) so the row
-                // shows a real handshake latency, not a tunnel-faked TCP number.
+                // TV v5: handshake probe (see pingProfileNodes) so the row
+                // shows a real handshake latency, not a tunnel-faked TCP
+                // number or a full-HTTP-GET number.
                 coroutineScope {
-                    launch { runSingleProxyHealthCheck(group, proxy) }
+                    launch { runSingleHandshakeDelayCheck(group, proxy, profile.uuid) }
                     launch(Dispatchers.IO) {
                         if (StandalonePing.isBuiltinProxyName(proxy)) return@launch
                         val ms = withProfile { readProxyEntryYaml(profile.uuid, proxy) }

@@ -206,6 +206,42 @@ class ClashManager(private val context: Context) : IClashManager,
         runCatching { observer.onComplete(finalErr) }
     }
 
+    override suspend fun handshakeDelay(
+        group: String,
+        target: String,
+        timeoutMs: Int,
+        observer: IProxyDelayObserver,
+    ) {
+        val finalErr: String? = runCatching {
+            Clash.handshakeDelay(group, target, timeoutMs) { name, ms, err ->
+                runCatching { observer.onDelay(group, name, ms, err) }
+            }.await()
+            null
+        }.getOrElse { e ->
+            e.message ?: e::class.simpleName ?: "unknown"
+        }
+        runCatching { observer.onComplete(finalErr) }
+    }
+
+    override suspend fun handshakeDelayProxy(
+        group: String,
+        proxy: String,
+        target: String,
+        timeoutMs: Int,
+        observer: IProxyDelayObserver,
+    ) {
+        val finalErr: String? = runCatching {
+            Clash.handshakeDelayProxy(group, proxy, target, timeoutMs) { name, ms, err ->
+                runCatching { observer.onDelay(group, name, ms, err) }
+                    .onFailure { e -> Log.w("ClashManager.handshakeDelayProxy: observer.onDelay failed", e) }
+            }.await()
+            null
+        }.getOrElse { e ->
+            e.message ?: e::class.simpleName ?: "unknown"
+        }
+        runCatching { observer.onComplete(finalErr) }
+    }
+
     override fun healthCheckAll() {
         Clash.healthCheckAll()
     }

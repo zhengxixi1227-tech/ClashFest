@@ -238,6 +238,82 @@ object Clash {
     }
 
     /**
+     * Handshake-only delay test for a whole group (Mythaia HANDSHAKE method):
+     * dials each proxy's outbound to [target] ("host:port", e.g.
+     * "captive.apple.com:80") and stops the moment the connection is
+     * established — NO HTTP request. The number is the handshake round-trip
+     * (~40-70ms for nearby nodes), not a full HTTP GET (~500ms), and it
+     * measures ANY reachable proxy (VLESS Reality, mieru, Trojan, ...)
+     * because the core's own DialContext does the protocol handshake.
+     * [onProxyDelay] fires once per proxy as its dial resolves; the deferred
+     * completes afterwards, or exceptionally when the group lookup itself
+     * failed (group not found / invalid type / bad target address).
+     */
+    fun handshakeDelay(
+        name: String,
+        target: String,
+        timeoutMs: Int = 10_000,
+        onProxyDelay: (proxyName: String, delayMs: Int, errMsg: String) -> Unit,
+    ): CompletableDeferred<Unit> {
+        val deferred = CompletableDeferred<Unit>()
+        Bridge.nativeHandshakeDelayWithCallback(
+            object : ProxyDelayCallback {
+                override fun report(proxyName: String, delayMs: Int, errMsg: String) {
+                    onProxyDelay(proxyName, delayMs, errMsg)
+                }
+
+                override fun complete(error: String?) {
+                    if (error != null) {
+                        deferred.completeExceptionally(ClashException(error))
+                    } else {
+                        deferred.complete(Unit)
+                    }
+                }
+            },
+            name,
+            target,
+            timeoutMs,
+        )
+        return deferred
+    }
+
+    /**
+     * One-proxy variant of [handshakeDelay]: measures [name] inside [group]
+     * (falling back to the global proxy map when the group does not list it).
+     * [onProxyDelay] fires once; the deferred completes afterwards, or
+     * exceptionally when the proxy could not be found.
+     */
+    fun handshakeDelayProxy(
+        group: String,
+        name: String,
+        target: String,
+        timeoutMs: Int = 10_000,
+        onProxyDelay: (proxyName: String, delayMs: Int, errMsg: String) -> Unit,
+    ): CompletableDeferred<Unit> {
+        val deferred = CompletableDeferred<Unit>()
+        Bridge.nativeHandshakeDelayProxyWithCallback(
+            object : ProxyDelayCallback {
+                override fun report(proxyName: String, delayMs: Int, errMsg: String) {
+                    onProxyDelay(proxyName, delayMs, errMsg)
+                }
+
+                override fun complete(error: String?) {
+                    if (error != null) {
+                        deferred.completeExceptionally(ClashException(error))
+                    } else {
+                        deferred.complete(Unit)
+                    }
+                }
+            },
+            group,
+            name,
+            target,
+            timeoutMs,
+        )
+        return deferred
+    }
+
+    /**
      * Probe only the groups that can re-route on their own (url-test / fallback /
      * load-balance), hitting each backing provider exactly once. Used on a
      * default-network switch, where the old "health-check every group name" walk
