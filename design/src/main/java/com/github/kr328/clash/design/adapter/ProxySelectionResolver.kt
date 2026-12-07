@@ -359,12 +359,16 @@ internal class ProxySelectionResolver(private val adapter: ProfileAdapter) {
         val key = "${uuid}|${proxy.name}"
         val standalone = adapter.standalonePingDelays[key]
         val nested = nestedGroupDelay(uuid, proxy.name)
-        // TV v2: the standalone TCP-connect probe (handshake only, like the original TV proxy)
-        // is what the row displays, so it wins over the engine's full-HTTP-GET url-test delay.
-        // The engine test still runs for auto-select; it is only deprioritised for display.
+        // TV v4: the engine's url-test is what the row displays, the standalone probe is only
+        // a fallback. The core dials each proxy's outbound directly (real VLESS/Reality/mieru
+        // handshake on a protected socket, VPN on or off), so it measures ANY reachable node;
+        // the standalone plain-TLS probe fails Reality servers (they drop a plain ClientHello
+        // with no Reality auth), which is why v3 showed only 2 of 20. The engine test already
+        // runs in pingProfileNodes; this only changes which result the row prefers.
+        // A failed engine probe is Int.MAX_VALUE — "no result", never a fake delay.
         return when {
-            standalone != null -> standalone
             validDelay(proxy.delay) >= 0 -> validDelay(proxy.delay)
+            standalone != null -> standalone
             nested >= 0 -> nested
             else -> -1
         }

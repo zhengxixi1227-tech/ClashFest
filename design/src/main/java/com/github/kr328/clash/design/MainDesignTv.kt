@@ -1,6 +1,7 @@
 package com.github.kr328.clash.design
 
 import android.util.TypedValue
+import android.graphics.Typeface
 import android.view.FocusFinder
 import android.view.Gravity
 import android.view.KeyEvent
@@ -22,19 +23,22 @@ import java.lang.ref.WeakReference
  * TV-only arrangement of the Home page for [MainDesign]. A 1080p TV is ~960x540dp, so the phone
  * column (power orb above the card) pushed the Profile and Node rows under the bottom nav.
  *
- * TV v3: two-column home — a left controls column (power orb + card + standalone 测速
- * button) and a right node-list column. The inline node card (v2) lived below the orb/card
- * in the scroll view, which scattered focus across the screen (D-pad DOWN jumped around
- * instead of walking down in order). Now connection + nodes share one screen with a
- * predictable focus order: top-to-bottom inside each column, LEFT/RIGHT switches columns.
- * Phones never call this.
+ * TV v4: Yurich-mirror unified home. v3's two-column home was still separate floating cards
+ * (a left controls card + a right node card), which Wang rejected as fragmented — and the
+ * connect orb was squeezed into a narrow column so he could not find it. This mirrors
+ * Yurich Connect TV's main screen: ONE flat panel on the home canvas — a left connection
+ * pane (status, profile, node, big connect, mode, speed, test) + a thin vertical divider +
+ * a right node-list pane — no card outlines anywhere. The left pane scrolls internally
+ * when its rows + the big orb exceed the viewport; the node list stays fixed and fully
+ * visible. Phones never call this.
  */
 
 internal fun MainDesign.applyTvHomeLayout() {
     val content = binding.mainHomeActiveContent
     if (content.childCount < 2) return
+    // Already rearranged (the node card moved into this Row on the first call).
+    if (binding.mainInlineNodesCard.parent === content) return
     val power = binding.powerStatusGroup
-    val card = content.getChildAt(1).takeIf { it !== power } ?: return
     val pingButton = binding.mainTvPingButton
 
     // The announcement card lives in the same column on the phone; on TV it stays a full-width
@@ -46,35 +50,104 @@ internal fun MainDesign.applyTvHomeLayout() {
         outer.addView(announcement, outer.indexOfChild(content) + 1)
     }
 
-    // Move the inline node card (v2: below the orb/card in the scroll view) into the
-    // horizontal content as the right column.
-    val nodesCard = binding.mainInlineNodesCard
-    (nodesCard.parent as? ViewGroup)?.removeView(nodesCard)
+    // Thin divider under the header, like Yurich's (icon/title row, divider, then content).
+    if (outer != null) {
+        val topBar = binding.mainTopBar
+        val divider = View(context).apply {
+            setBackgroundColor(YURICH_DIVIDER_COLOR)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                context.dp(1),
+            ).apply {
+                marginStart = context.dp(20)
+                marginEnd = context.dp(20)
+                topMargin = context.dp(8)
+                bottomMargin = context.dp(8)
+            }
+        }
+        outer.addView(divider, outer.indexOfChild(topBar) + 1)
+    }
 
-    // Left column: power orb + card + standalone 测速 button, stacked top to bottom.
+    // Pull the rows out of the home card (its dividers stay behind); the card itself is
+    // discarded, so the rows sit flat on the canvas like Yurich's.
+    val card = content.getChildAt(1).takeIf { it !== power } as? ViewGroup ?: return
+    fun takeRow(view: View): View {
+        (view.parent as? ViewGroup)?.removeView(view)
+        return view
+    }
+    val profileRow = takeRow(binding.mainActiveProfileRow)
+    val nodeRow = takeRow(binding.mainActiveNodeRow)
+    val modeRow = takeRow(binding.mainModeRow)
+    val companionRow = takeRow(binding.mainCompanionRow)
+    val routingRow = takeRow(binding.mainRoutingRow)
+    content.removeView(card)
+
+    // Power group: status label, orb shell, hint, speed. The hint ("tap to connect /
+    // disconnect") was never shown; on TV it labels the big connect button.
+    val statusLabel = binding.mainStatusLabel
+    val powerShell = binding.mainPowerShell
+    val powerHint = binding.mainPowerHint
+    val speedText = binding.mainSpeed
+    takeRow(statusLabel)
+    takeRow(powerShell)
+    takeRow(powerHint)
+    takeRow(speedText)
+    content.removeView(power)
+    powerHint.visibility = View.VISIBLE
+    // Yurich's status label is big and bold; the chip keeps its background.
+    statusLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+    statusLabel.setTypeface(statusLabel.typeface, Typeface.BOLD)
+
+    content.removeView(pingButton)
+
+    // Left pane, Yurich order: status, profile, node, big connect, mode, speed, test.
+    // Rows are flat (no card), separated by small gaps. The pane scrolls internally when
+    // the rows + the big orb exceed the viewport height.
+    fun rowParams(topMarginDp: Int) = LinearLayout.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.WRAP_CONTENT,
+    ).apply { topMargin = context.dp(topMarginDp) }
+
     val leftColumn = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_VERTICAL
         clipChildren = false
         clipToPadding = false
     }
-    content.removeView(power)
-    content.removeView(card)
-    content.removeView(pingButton)
-    leftColumn.addView(
-        power,
+    leftColumn.addView(statusLabel, rowParams(0))
+    leftColumn.addView(profileRow, rowParams(12))
+    leftColumn.addView(nodeRow, rowParams(8))
+    // Big connect: orb + hint, centred.
+    val connectBlock = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        clipChildren = false
+        clipToPadding = false
+    }
+    connectBlock.addView(
+        powerShell,
         LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
         ),
     )
-    leftColumn.addView(
-        card,
+    connectBlock.addView(
+        powerHint,
         LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-        ).apply { topMargin = context.dp(12) },
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = context.dp(8) },
     )
+    leftColumn.addView(connectBlock, rowParams(16))
+    leftColumn.addView(modeRow, rowParams(12))
+    leftColumn.addView(
+        speedText,
+        rowParams(8).apply { gravity = Gravity.CENTER_HORIZONTAL },
+    )
+    pingButton.visibility = View.VISIBLE
+    pingButton.setOnClickListener {
+        if (binding.mainInlineNodesCard.visibility != View.VISIBLE) return@setOnClickListener
+        binding.mainInlineNodes.proxySheetPingButton.performClick()
+    }
     leftColumn.addView(
         pingButton,
         LinearLayout.LayoutParams(
@@ -82,36 +155,11 @@ internal fun MainDesign.applyTvHomeLayout() {
             context.dp(56),
         ).apply { topMargin = context.dp(12) },
     )
-    // TV-only button: visible here (GONE in XML so phones never show it). It delegates to
-    // the picker's own 测速 button — same startPing path, same group/names — and is a no-op
-    // until the inline picker is bound (card hidden = no profile yet).
-    pingButton.visibility = View.VISIBLE
-    pingButton.setOnClickListener {
-        if (binding.mainInlineNodesCard.visibility != View.VISIBLE) return@setOnClickListener
-        binding.mainInlineNodes.proxySheetPingButton.performClick()
-    }
+    leftColumn.addView(companionRow, rowParams(8))
+    leftColumn.addView(routingRow, rowParams(8))
 
-    content.orientation = LinearLayout.HORIZONTAL
-    content.gravity = Gravity.CENTER_VERTICAL
-    // Centre the two columns in the space below the top bar.
-    binding.mainHomePage.isFillViewport = true
-    (content.layoutParams as? LinearLayout.LayoutParams)?.let {
-        content.layoutParams = LinearLayout.LayoutParams(it.width, 0, 1f)
-    }
-    // Left controls ~40%, right node list ~60% (the list needs room for name + chips + latency).
-    content.addView(
-        leftColumn,
-        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.40f),
-    )
-    content.addView(
-        nodesCard,
-        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.60f).apply {
-            marginStart = context.dp(12)
-        },
-    )
-
-    // The rows fill the card edge to edge, so their focus ring goes inside them (outside, it
-    // crossed the card's outline on the left).
+    // The rows fill the pane edge to edge, so their focus ring goes inside them (outside, it
+    // crossed the pane's edge on the left).
     listOf(
         binding.mainCompanionRow,
         binding.mainRoutingRow,
@@ -119,35 +167,93 @@ internal fun MainDesign.applyTvHomeLayout() {
         binding.mainActiveNodeRow,
     ).forEach { it.tvFocusRingInside() }
 
-    // Focus order (top-to-bottom in each column, LEFT/RIGHT switches columns).
+    val leftPane = androidx.core.widget.NestedScrollView(context).apply {
+        isFillViewport = true
+        isFocusable = false
+        clipChildren = false
+        clipToPadding = false
+        addView(
+            leftColumn,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+    }
+
+    // Move the inline node card into the horizontal content as the right pane, flattened:
+    // no card background, elevation, stroke or radius — the list sits on the flat canvas.
+    val nodesCard = binding.mainInlineNodesCard
+    (nodesCard.parent as? ViewGroup)?.removeView(nodesCard)
+    nodesCard.setCardBackgroundColor(android.graphics.Color.TRANSPARENT)
+    nodesCard.cardElevation = 0f
+    nodesCard.strokeWidth = 0
+    nodesCard.radius = 0f
+
+    // Vertical divider between the panes (Yurich: 40dp total, hairline centred).
+    val vDivider = View(context).apply {
+        setBackgroundColor(YURICH_DIVIDER_COLOR)
+        layoutParams = LinearLayout.LayoutParams(context.dp(1), ViewGroup.LayoutParams.MATCH_PARENT).apply {
+            marginStart = context.dp(20)
+            marginEnd = context.dp(20)
+        }
+    }
+
+    content.orientation = LinearLayout.HORIZONTAL
+    content.gravity = Gravity.CENTER_VERTICAL
+    // Centre the two panes in the space below the top bar.
+    binding.mainHomePage.isFillViewport = true
+    (content.layoutParams as? LinearLayout.LayoutParams)?.let {
+        content.layoutParams = LinearLayout.LayoutParams(it.width, 0, 1f)
+    }
+    // Yurich's 4:7 split — left connection pane, right node list.
+    content.addView(
+        leftPane,
+        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 4f),
+    )
+    content.addView(vDivider)
+    content.addView(
+        nodesCard,
+        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 7f),
+    )
+
+    // Focus order (Yurich: top-to-bottom in the left pane, RIGHT into the node list,
+    // LEFT back to the rail or the left pane).
     val nodesList = binding.mainInlineNodes.proxySheetNodesList
-    // Left column, top to bottom: orb -> mode toggle -> profile row -> node row -> 测速.
+    val railHome = binding.mainNavHome
+    // Left pane, top to bottom: profile -> node -> orb -> mode toggle -> 测速 -> companion -> routing.
+    binding.mainActiveProfileRow.nextFocusUpId = binding.mainActiveProfileRow.id
+    binding.mainActiveProfileRow.nextFocusDownId = binding.mainActiveNodeRow.id
+    binding.mainActiveProfileRow.nextFocusLeftId = railHome.id
+    binding.mainActiveNodeRow.nextFocusUpId = binding.mainActiveProfileRow.id
+    binding.mainActiveNodeRow.nextFocusDownId = binding.mainPowerCard.id
+    binding.mainActiveNodeRow.nextFocusLeftId = railHome.id
+    binding.mainActiveNodeRow.nextFocusRightId = nodesList.id
+    binding.mainPowerCard.nextFocusUpId = binding.mainActiveNodeRow.id
     binding.mainPowerCard.nextFocusDownId = binding.mainModeRule.id
-    binding.mainPowerCard.nextFocusUpId = binding.mainPowerCard.id
+    binding.mainPowerCard.nextFocusLeftId = railHome.id
     binding.mainPowerCard.nextFocusRightId = nodesList.id
     binding.mainModeRule.nextFocusUpId = binding.mainPowerCard.id
-    binding.mainModeRule.nextFocusDownId = binding.mainActiveProfileRow.id
+    binding.mainModeRule.nextFocusDownId = pingButton.id
+    binding.mainModeRule.nextFocusLeftId = railHome.id
     binding.mainModeRule.nextFocusRightId = binding.mainModeGlobal.id
     binding.mainModeGlobal.nextFocusUpId = binding.mainPowerCard.id
-    binding.mainModeGlobal.nextFocusDownId = binding.mainActiveProfileRow.id
+    binding.mainModeGlobal.nextFocusDownId = pingButton.id
     binding.mainModeGlobal.nextFocusLeftId = binding.mainModeRule.id
     binding.mainModeGlobal.nextFocusRightId = nodesList.id
-    binding.mainActiveProfileRow.nextFocusUpId = binding.mainModeRule.id
-    binding.mainActiveProfileRow.nextFocusDownId = binding.mainActiveNodeRow.id
-    binding.mainActiveNodeRow.nextFocusUpId = binding.mainActiveProfileRow.id
-    binding.mainActiveNodeRow.nextFocusDownId = pingButton.id
-    binding.mainActiveNodeRow.nextFocusRightId = nodesList.id
-    pingButton.nextFocusUpId = binding.mainActiveNodeRow.id
+    pingButton.nextFocusUpId = binding.mainModeRule.id
+    pingButton.nextFocusDownId = binding.mainCompanionRow.id
+    pingButton.nextFocusLeftId = railHome.id
     pingButton.nextFocusRightId = nodesList.id
-    // D-pad: LEFT from any card row (or the Rule half of the mode toggle) goes back to the orb.
-    listOf(
-        binding.mainCompanionRow,
-        binding.mainRoutingRow,
-        binding.mainActiveProfileRow,
-        binding.mainActiveNodeRow,
-        binding.mainModeRule,
-    ).forEach { it.nextFocusLeftId = binding.mainPowerCard.id }
-    // LEFT from the node list comes back to the left column's node row (the key listener
+    binding.mainCompanionRow.nextFocusUpId = pingButton.id
+    binding.mainCompanionRow.nextFocusDownId = binding.mainRoutingRow.id
+    binding.mainCompanionRow.nextFocusLeftId = railHome.id
+    binding.mainCompanionRow.nextFocusRightId = nodesList.id
+    binding.mainRoutingRow.nextFocusUpId = binding.mainCompanionRow.id
+    binding.mainRoutingRow.nextFocusDownId = binding.mainRoutingRow.id
+    binding.mainRoutingRow.nextFocusLeftId = railHome.id
+    binding.mainRoutingRow.nextFocusRightId = nodesList.id
+    // LEFT from the node list comes back to the left pane's node row (the key listener
     // catches it from a focused row; the id covers focus sitting on the list itself).
     nodesList.nextFocusLeftId = binding.mainActiveNodeRow.id
     nodesList.setOnKeyListener { _, keyCode, event ->
@@ -158,7 +264,7 @@ internal fun MainDesign.applyTvHomeLayout() {
             false
         }
     }
-    // DOWN from the orb goes to the mode toggle (the card's first focusable).
+    // DOWN from the orb goes to the mode toggle.
     binding.mainPowerCard.setOnKeyListener { _, keyCode, event ->
         if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
         when (keyCode) {
@@ -166,13 +272,13 @@ internal fun MainDesign.applyTvHomeLayout() {
             else -> false
         }
     }
-    // DOWN from the last left-column row (测速) goes to the announcement strip when there
-    // is one, otherwise stays put.
+    // DOWN from the 测速 button goes to the announcement strip when there is one,
+    // otherwise stays put.
     pingButton.setOnKeyListener { _, keyCode, event ->
         keyCode == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN &&
             focusAnnouncementOrStay()
     }
-    // RIGHT from the card's right edge goes into the node list (not up to the "+" button).
+    // RIGHT from the profile row goes into the node list (not up to the "+" button).
     // The profile row's own action buttons sit inside it, so they are linked explicitly both ways.
     binding.mainActiveProfileRow.nextFocusRightId = binding.mainActiveProfileUpdate.id
     binding.mainActiveProfileUpdate.nextFocusLeftId = binding.mainActiveProfileRow.id
@@ -186,6 +292,9 @@ internal fun MainDesign.applyTvHomeLayout() {
             if (support.visibility == View.VISIBLE) support.id else nodesList.id
     }
 }
+
+/** Yurich Connect TV's divider grey (#303942): the hairline between header/content and panes. */
+private val YURICH_DIVIDER_COLOR = 0xFF303942.toInt()
 
 /**
  * Profiles header on TV: "Add subscription" and "Update" split the row evenly, so each sits over

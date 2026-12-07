@@ -12,12 +12,14 @@
     <dimen name="proxy_node_row_padding_vertical">3dp</dimen>
     <dimen name="proxy_group_segment_min_height">30dp</dimen>
 
-    <!-- TV v2: smaller home power orb so the screen feels less empty/spacious. -->
-    <dimen name="main_home_power_shell_size">150dp</dimen>
-    <dimen name="main_home_power_button_size">104dp</dimen>
-    <dimen name="main_home_power_halo_size">170dp</dimen>
-    <dimen name="main_home_power_ring_outer_size">135dp</dimen>
-    <dimen name="main_home_power_ring_inner_size">124dp</dimen>
+    <!-- TV v4: the connect orb is the big obvious button (Yurich's connect is a large
+         primary button); v2 shrank it and Wang could not find it. Back to a large orb so
+         it reads from the couch and is unmissable in the left pane. -->
+    <dimen name="main_home_power_shell_size">200dp</dimen>
+    <dimen name="main_home_power_button_size">140dp</dimen>
+    <dimen name="main_home_power_halo_size">230dp</dimen>
+    <dimen name="main_home_power_ring_outer_size">180dp</dimen>
+    <dimen name="main_home_power_ring_inner_size">165dp</dimen>
     <!-- TV v2: tighter home card rows and margins. -->
     <dimen name="main_card_row_height">56dp</dimen>
     <dimen name="main_card_margin_horizontal">16dp</dimen>
