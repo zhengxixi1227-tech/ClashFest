@@ -49,7 +49,7 @@ internal fun MainDesign.applyTvHomeLayout() {
     // Already rearranged (the node card moved into this Row on the first call).
     if (binding.mainInlineNodesCard.parent === content) return
     val power = binding.powerStatusGroup
-    val pingButton = binding.mainTvPingButton
+    val pingButton = binding.mainTvPingButton.also { (it.parent as? ViewGroup)?.removeView(it) }
 
     // The announcement card lives in the same column on the phone; on TV it stays a full-width
     // strip under the two columns, so it moves up one level, right after them.
