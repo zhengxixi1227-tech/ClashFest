@@ -10,14 +10,14 @@
     <item android:state_focused="true" android:state_selected="true">
         <shape android:shape="rectangle">
             <solid android:color="?attr/colorPrimaryContainer" />
-            <stroke android:width="2dp" android:color="?attr/colorPrimary" />
+            <stroke android:width="2dp" android:color="#FF2EFF6A" />
             <corners android:radius="24dp" />
         </shape>
     </item>
     <item android:state_focused="true">
         <shape android:shape="rectangle">
             <solid android:color="@android:color/transparent" />
-            <stroke android:width="2dp" android:color="?attr/colorPrimary" />
+            <stroke android:width="2dp" android:color="#FF2EFF6A" />
             <corners android:radius="24dp" />
         </shape>
     </item>

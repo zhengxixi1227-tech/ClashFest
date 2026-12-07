@@ -29,13 +29,14 @@ import androidx.recyclerview.widget.RecyclerView
 import com.github.kr328.clash.design.R
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.chip.Chip
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.Shapeable
 
 /**
- * One focus indicator for the whole TV UI: a soft accent-tinted fill plus a colorPrimary ring that
+ * One focus indicator for the whole TV UI: a soft green-tinted fill plus a bright green ring that
  * follows the D-pad focus, takes the focused control's own corner shape (pill buttons, segmented
- * halves, round power orb, rounded cards and rows) and glides between controls.
+ * halves, round power orb, rounded cards and rows) and glides between controls. The ring is always
+ * bright green (#2EFF6A) so it stays visible on any surface and for users with poor eyesight,
+ * whatever the theme accent is.
  *
  * It is drawn in the window's decor overlay, so no layout needs its own focus drawable and the
  * look is identical on every screen and dialog that installs it. Television only: [install] is a
@@ -60,7 +61,7 @@ fun View.tvFocusRingInside() {
 
 private class FocusHalo(private val root: View) {
     private val density = root.resources.displayMetrics.density
-    private val stroke = 3f * density
+    private val stroke = 4f * density
     private val gap = 2f * density
     private val fallbackRadius = 14f * density
 
@@ -444,7 +445,9 @@ private class FocusHalo(private val root: View) {
         override fun draw(canvas: Canvas) {
             val view = target ?: return
             if (!visible || !windowFocused || shown.isEmpty) return
-            val accent = MaterialColors.getColor(view, androidx.appcompat.R.attr.colorPrimary)
+            // Bright green focus ring, fixed: visible on any surface and for
+            // users with poor eyesight, independent of the theme accent.
+            val accent = 0xFF2EFF6A.toInt()
             ring.color = accent
             ring.strokeWidth = stroke
             fill.color = ColorUtils.setAlphaComponent(accent, 0x24)
