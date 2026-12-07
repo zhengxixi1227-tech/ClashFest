@@ -172,6 +172,23 @@ subprojects {
                     keyPassword = prop.getProperty("key.password")!!
                 }
             }
+            // TV v3: pinned debug keystore. CI decodes it from the DEBUG_KEYSTORE_BASE64
+            // secret into debug.keystore at the repo root (see .github/workflows/android-ci.yml);
+            // the file itself is never committed (AGENTS.md §9). Without it AGP generates a
+            // fresh debug keystore on every CI run, so each build has a different certificate
+            // and the APK cannot upgrade the previous one in place (v1 -> v2 needed a fresh
+            // install for exactly this reason). With it, v3 -> v4 upgrades in place.
+            // The debug build type already uses the "debug" signing config, so configuring
+            // the built-in one here is enough; no buildTypes change needed.
+            val debugKeystore = rootProject.file("debug.keystore")
+            if (debugKeystore.exists()) {
+                getByName("debug") {
+                    storeFile = debugKeystore
+                    storePassword = System.getenv("DEBUG_KEYSTORE_PASSWORD") ?: "android"
+                    keyAlias = System.getenv("DEBUG_KEY_ALIAS") ?: "androiddebugkey"
+                    keyPassword = System.getenv("DEBUG_KEY_PASSWORD") ?: "android"
+                }
+            }
         }
 
         buildTypes {

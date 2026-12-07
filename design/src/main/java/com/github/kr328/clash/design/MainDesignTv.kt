@@ -7,6 +7,8 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.recyclerview.widget.RecyclerView
 import android.widget.LinearLayout
@@ -18,9 +20,14 @@ import java.lang.ref.WeakReference
 
 /*
  * TV-only arrangement of the Home page for [MainDesign]. A 1080p TV is ~960x540dp, so the phone
- * column (power orb above the card) pushed the Profile and Node rows under the bottom nav. On TV
- * the orb and the card sit side by side instead, and everything fits without scrolling. Phones
- * never call this.
+ * column (power orb above the card) pushed the Profile and Node rows under the bottom nav.
+ *
+ * TV v3: two-column home — a left controls column (power orb + card + standalone 测速
+ * button) and a right node-list column. The inline node card (v2) lived below the orb/card
+ * in the scroll view, which scattered focus across the screen (D-pad DOWN jumped around
+ * instead of walking down in order). Now connection + nodes share one screen with a
+ * predictable focus order: top-to-bottom inside each column, LEFT/RIGHT switches columns.
+ * Phones never call this.
  */
 
 internal fun MainDesign.applyTvHomeLayout() {
@@ -28,6 +35,7 @@ internal fun MainDesign.applyTvHomeLayout() {
     if (content.childCount < 2) return
     val power = binding.powerStatusGroup
     val card = content.getChildAt(1).takeIf { it !== power } ?: return
+    val pingButton = binding.mainTvPingButton
 
     // The announcement card lives in the same column on the phone; on TV it stays a full-width
     // strip under the two columns, so it moves up one level, right after them.
@@ -38,6 +46,51 @@ internal fun MainDesign.applyTvHomeLayout() {
         outer.addView(announcement, outer.indexOfChild(content) + 1)
     }
 
+    // Move the inline node card (v2: below the orb/card in the scroll view) into the
+    // horizontal content as the right column.
+    val nodesCard = binding.mainInlineNodesCard
+    (nodesCard.parent as? ViewGroup)?.removeView(nodesCard)
+
+    // Left column: power orb + card + standalone 测速 button, stacked top to bottom.
+    val leftColumn = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_VERTICAL
+        clipChildren = false
+        clipToPadding = false
+    }
+    content.removeView(power)
+    content.removeView(card)
+    content.removeView(pingButton)
+    leftColumn.addView(
+        power,
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ),
+    )
+    leftColumn.addView(
+        card,
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { topMargin = context.dp(12) },
+    )
+    leftColumn.addView(
+        pingButton,
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            context.dp(56),
+        ).apply { topMargin = context.dp(12) },
+    )
+    // TV-only button: visible here (GONE in XML so phones never show it). It delegates to
+    // the picker's own 测速 button — same startPing path, same group/names — and is a no-op
+    // until the inline picker is bound (card hidden = no profile yet).
+    pingButton.visibility = View.VISIBLE
+    pingButton.setOnClickListener {
+        if (binding.mainInlineNodesCard.visibility != View.VISIBLE) return@setOnClickListener
+        binding.mainInlineNodes.proxySheetPingButton.performClick()
+    }
+
     content.orientation = LinearLayout.HORIZONTAL
     content.gravity = Gravity.CENTER_VERTICAL
     // Centre the two columns in the space below the top bar.
@@ -45,20 +98,17 @@ internal fun MainDesign.applyTvHomeLayout() {
     (content.layoutParams as? LinearLayout.LayoutParams)?.let {
         content.layoutParams = LinearLayout.LayoutParams(it.width, 0, 1f)
     }
-
-    power.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.42f).apply {
-        gravity = Gravity.CENTER_VERTICAL
-    }
-    power.gravity = Gravity.CENTER
-
-    (card.layoutParams as? LinearLayout.LayoutParams)?.let { old ->
-        card.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.58f).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            marginStart = context.dp(8)
-            marginEnd = old.marginEnd
-            topMargin = 0
-        }
-    }
+    // Left controls ~40%, right node list ~60% (the list needs room for name + chips + latency).
+    content.addView(
+        leftColumn,
+        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.40f),
+    )
+    content.addView(
+        nodesCard,
+        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.60f).apply {
+            marginStart = context.dp(12)
+        },
+    )
 
     // The rows fill the card edge to edge, so their focus ring goes inside them (outside, it
     // crossed the card's outline on the left).
@@ -69,6 +119,26 @@ internal fun MainDesign.applyTvHomeLayout() {
         binding.mainActiveNodeRow,
     ).forEach { it.tvFocusRingInside() }
 
+    // Focus order (top-to-bottom in each column, LEFT/RIGHT switches columns).
+    val nodesList = binding.mainInlineNodes.proxySheetNodesList
+    // Left column, top to bottom: orb -> mode toggle -> profile row -> node row -> 测速.
+    binding.mainPowerCard.nextFocusDownId = binding.mainModeRule.id
+    binding.mainPowerCard.nextFocusUpId = binding.mainPowerCard.id
+    binding.mainPowerCard.nextFocusRightId = nodesList.id
+    binding.mainModeRule.nextFocusUpId = binding.mainPowerCard.id
+    binding.mainModeRule.nextFocusDownId = binding.mainActiveProfileRow.id
+    binding.mainModeRule.nextFocusRightId = binding.mainModeGlobal.id
+    binding.mainModeGlobal.nextFocusUpId = binding.mainPowerCard.id
+    binding.mainModeGlobal.nextFocusDownId = binding.mainActiveProfileRow.id
+    binding.mainModeGlobal.nextFocusLeftId = binding.mainModeRule.id
+    binding.mainModeGlobal.nextFocusRightId = nodesList.id
+    binding.mainActiveProfileRow.nextFocusUpId = binding.mainModeRule.id
+    binding.mainActiveProfileRow.nextFocusDownId = binding.mainActiveNodeRow.id
+    binding.mainActiveNodeRow.nextFocusUpId = binding.mainActiveProfileRow.id
+    binding.mainActiveNodeRow.nextFocusDownId = pingButton.id
+    binding.mainActiveNodeRow.nextFocusRightId = nodesList.id
+    pingButton.nextFocusUpId = binding.mainActiveNodeRow.id
+    pingButton.nextFocusRightId = nodesList.id
     // D-pad: LEFT from any card row (or the Rule half of the mode toggle) goes back to the orb.
     listOf(
         binding.mainCompanionRow,
@@ -77,38 +147,43 @@ internal fun MainDesign.applyTvHomeLayout() {
         binding.mainActiveNodeRow,
         binding.mainModeRule,
     ).forEach { it.nextFocusLeftId = binding.mainPowerCard.id }
-    // DOWN from the orb and from the card's last row: the announcement strip under the columns when
-    // there is one, otherwise stay put (the default search slid from the orb into the card's last
-    // row, and nothing else sits below on TV now that the nav is a rail on the left).
-    // (The page's NestedScrollView resolves DOWN inside itself, so nextFocusDownId to a view outside
-    // it is ignored; the key is taken here before the scroll view sees it.)
-    // UP from the orb goes to the mode toggle (the nearest-by-geometry search picked the card's
-    // top row instead).
+    // LEFT from the node list comes back to the left column's node row (the key listener
+    // catches it from a focused row; the id covers focus sitting on the list itself).
+    nodesList.nextFocusLeftId = binding.mainActiveNodeRow.id
+    nodesList.setOnKeyListener { _, keyCode, event ->
+        if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT && event.action == KeyEvent.ACTION_DOWN) {
+            binding.mainActiveNodeRow.requestFocus()
+            true
+        } else {
+            false
+        }
+    }
+    // DOWN from the orb goes to the mode toggle (the card's first focusable).
     binding.mainPowerCard.setOnKeyListener { _, keyCode, event ->
         if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
         when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_DOWN -> focusAnnouncementOrStay()
-            KeyEvent.KEYCODE_DPAD_UP -> binding.mainModeRule.isShown && binding.mainModeRule.requestFocus()
+            KeyEvent.KEYCODE_DPAD_DOWN -> binding.mainModeRule.requestFocus()
             else -> false
         }
     }
-    binding.mainActiveNodeRow.setOnKeyListener { _, keyCode, event ->
+    // DOWN from the last left-column row (测速) goes to the announcement strip when there
+    // is one, otherwise stays put.
+    pingButton.setOnKeyListener { _, keyCode, event ->
         keyCode == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN &&
             focusAnnouncementOrStay()
     }
-    // RIGHT from the card's right edge stays put instead of jumping up to the "+" button. The
-    // profile row's own action buttons sit inside it, so they are linked explicitly both ways.
-    listOf(binding.mainCompanionRow, binding.mainRoutingRow, binding.mainActiveNodeRow, binding.mainModeGlobal)
-        .forEach { it.nextFocusRightId = it.id }
+    // RIGHT from the card's right edge goes into the node list (not up to the "+" button).
+    // The profile row's own action buttons sit inside it, so they are linked explicitly both ways.
     binding.mainActiveProfileRow.nextFocusRightId = binding.mainActiveProfileUpdate.id
     binding.mainActiveProfileUpdate.nextFocusLeftId = binding.mainActiveProfileRow.id
+    binding.mainActiveProfileUpdate.nextFocusRightId = nodesList.id
     binding.mainActiveProfileSupport.nextFocusLeftId = binding.mainActiveProfileUpdate.id
-    binding.mainActiveProfileSupport.nextFocusRightId = binding.mainActiveProfileSupport.id
+    binding.mainActiveProfileSupport.nextFocusRightId = nodesList.id
     // The support button comes and goes with the brand; RIGHT from Update follows it.
     binding.mainActiveProfileActions.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
         val support = binding.mainActiveProfileSupport
         binding.mainActiveProfileUpdate.nextFocusRightId =
-            if (support.visibility == View.VISIBLE) support.id else binding.mainActiveProfileUpdate.id
+            if (support.visibility == View.VISIBLE) support.id else nodesList.id
     }
 }
 
@@ -151,19 +226,20 @@ private fun MainDesign.focusAnnouncementOrStay(): Boolean {
 }
 
 /**
- * TV: the bottom nav becomes a compact vertical rail on the left, vertically centred, and the tab
- * pages move right of it. A 1080p TV is only ~540dp tall, so a bar along the bottom cost the pages
- * a fifth of the screen and every page had to keep its focused row clear of it. The items, their
- * IDs and click wiring stay the same; only their arrangement and D-pad links change
- * ([wireRailFocus]). Phones never call this.
+ * TV: the bottom nav becomes a vertical rail at the very left edge, spanning the full
+ * height, and the tab pages move right of it. TV v3: full-height (it used to be a short
+ * vertically-centred pill floating mid-screen), wider, with taller items and bigger
+ * icons/labels so it reads from the couch. The items, their IDs and click wiring stay
+ * the same; only their arrangement and D-pad links change ([wireRailFocus]).
+ * Phones never call this.
  */
 internal fun MainDesign.applyTvNavigationRail() {
     val res = context.resources
     val railWidth = res.getDimensionPixelSize(R.dimen.tv_nav_rail_width)
     val card = binding.mainBottomNavCard
-    card.layoutParams = CoordinatorLayout.LayoutParams(railWidth, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        // The bottomNavInset adapter keeps its bottom margin; the same on top keeps the rail centred.
+    card.layoutParams = CoordinatorLayout.LayoutParams(railWidth, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+        gravity = Gravity.START or Gravity.TOP
+        // Full-height rail: a small overscan-safe margin top/bottom, no centring.
         topMargin = res.getDimensionPixelSize(R.dimen.main_bottom_nav_bottom_margin)
         bottomMargin = topMargin
     }
@@ -172,14 +248,25 @@ internal fun MainDesign.applyTvNavigationRail() {
     column.layoutParams = FrameLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT,
         ViewGroup.LayoutParams.WRAP_CONTENT,
+        Gravity.CENTER_VERTICAL,
     )
     column.setPadding(context.dp(6), context.dp(8), context.dp(6), context.dp(8))
     val itemHeight = res.getDimensionPixelSize(R.dimen.tv_nav_rail_item_height)
     for (i in 0 until column.childCount) {
-        column.getChildAt(i).layoutParams =
+        val item = column.getChildAt(i)
+        item.layoutParams =
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, itemHeight).apply {
-                if (i > 0) topMargin = context.dp(6)
+                if (i > 0) topMargin = context.dp(8)
             }
+        // Bigger icon + label so the rail reads from the couch.
+        (item as? ViewGroup)?.let { group ->
+            (group.getChildAt(0) as? ImageView)?.let {
+                it.layoutParams = LinearLayout.LayoutParams(context.dp(28), context.dp(28))
+            }
+            (group.getChildAt(1) as? TextView)?.let {
+                it.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+            }
+        }
     }
 
     (binding.mainPager.layoutParams as? ViewGroup.MarginLayoutParams)?.let {

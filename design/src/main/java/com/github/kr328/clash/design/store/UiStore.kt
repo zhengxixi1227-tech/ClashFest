@@ -27,7 +27,10 @@ class UiStore(context: Context) {
 
     var darkMode: DarkMode by store.enum(
         key = "dark_mode",
-        defaultValue = DarkMode.Auto,
+        // TV-first default: ForceDark so a fresh install starts dark (the TV
+        // system reports light, so Auto came up light and Wang had to switch it
+        // himself on every fresh install). Still changeable in Settings.
+        defaultValue = DarkMode.ForceDark,
         values = DarkMode.values()
     )
 

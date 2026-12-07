@@ -499,8 +499,7 @@ internal class ProxyPickerSheet(private val adapter: ProfileAdapter) {
 
                 bindSubscriptionStatus(sheet, profile, context)
                 bindTestedAgo(sheet, profile, context)
-                sheet.proxySheetPingProgress.visibility = if (pingingNow) View.VISIBLE else View.GONE
-                sheet.proxySheetPingButton.visibility = if (pingingNow) View.INVISIBLE else View.VISIBLE
+                syncPingButtonVisibility(sheet, pingingNow)
                 // 260ms while pinging keeps the live delay capsules fresh.
                 // Idle interval is 2500ms — only the "tested ago" label
                 // ticks, and the sheet may stay open for a while.
@@ -513,8 +512,7 @@ internal class ProxyPickerSheet(private val adapter: ProfileAdapter) {
         }
 
         val pinging = adapter.states.pingingUuid == profile.uuid
-        sheet.proxySheetPingProgress.visibility = if (pinging) View.VISIBLE else View.GONE
-        sheet.proxySheetPingButton.visibility = if (pinging) View.INVISIBLE else View.VISIBLE
+        syncPingButtonVisibility(sheet, pinging)
         // Resolves what a ping would cover right now: the rows the user can actually see in
         // the current group, falling back to the group's own members when the list has not
         // been laid out yet. Shared by the tap and the long press so both measure the same set.
@@ -725,6 +723,23 @@ internal class ProxyPickerSheet(private val adapter: ProfileAdapter) {
             pendingSearch = null
         }
         return nodeAdapter
+    }
+
+    /**
+     * TV v3: the inline (Home) list has no ping button of its own — the Home screen's
+     * standalone 测速 button in the left column triggers the same ping, so there is
+     * exactly one visible 测速 button. The dialog keeps its own button. The progress
+     * spinner still shows while pinging for both hosts (it is the pinging feedback).
+     * The standalone button delegates via performClick() on the hidden inline button,
+     * which works regardless of visibility.
+     */
+    private fun syncPingButtonVisibility(sheet: BottomSheetProxyGroupsBinding, pinging: Boolean) {
+        sheet.proxySheetPingProgress.visibility = if (pinging) View.VISIBLE else View.GONE
+        if (sheet === inlineSheet) {
+            sheet.proxySheetPingButton.visibility = View.GONE
+            return
+        }
+        sheet.proxySheetPingButton.visibility = if (pinging) View.INVISIBLE else View.VISIBLE
     }
 
     /**

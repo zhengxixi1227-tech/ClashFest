@@ -830,6 +830,24 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- TV v3: standalone 测速 button. The picker's own 测速 button lives inside the
+                 node-list card (hard to reach with the D-pad); on TV this big button in the
+                 left column triggers the same ping. GONE on phones and until TV code shows it. -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/main_tv_ping_button"
+                style="@style/AppButton"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:layout_marginTop="12dp"
+                android:foreground="@drawable/focus_ring"
+                android:text="@string/profile_ping_all_short"
+                android:textAllCaps="false"
+                android:visibility="gone"
+                app:cornerRadius="20dp"
+                app:icon="@drawable/ic_speedometer_ping"
+                app:iconGravity="textStart"
+                app:iconPadding="8dp" />
+
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/main_announcement_card"
                 style="@style/AppCard.Filled"

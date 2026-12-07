@@ -263,11 +263,14 @@ internal class MainProxyRuntime(private val activity: MainActivity) {
                 val jobs = groupsToRefresh.map { groupName ->
                     launch { runPerProxyHealthCheck(groupName, testUrl) }
                 }
-                // TV v2: run the raw TCP-connect probe (handshake only, like the original TV
-                // proxy) alongside the engine's full-HTTP-GET url-test. The TCP number is
-                // what the node rows display (see ProxySelectionResolver), so the user sees
-                // handshake latency (~40–70ms) instead of full-GET latency. The engine test
-                // still runs — it drives auto-select.
+                // TV v3: full-handshake probe (TLS handshake, or a one-byte
+                // application probe for non-TLS servers) alongside the engine's
+                // full-HTTP-GET url-test. A bare TCP connect is answered locally
+                // by the VPN tunnel when it is ON (fake 7-10ms, and it masks
+                // dead nodes); the handshake requires the server to answer, so
+                // the number is real with the VPN on or off and dead nodes
+                // honestly time out. The engine test still runs — it drives
+                // auto-select.
                 val tcpTargets = linkedSetOf<String>()
                 tcpTargets += nodeNames
                 for (detail in primed.values) {
@@ -281,7 +284,8 @@ internal class MainProxyRuntime(private val activity: MainActivity) {
                         val yaml = withProfile { readProxyEntryYaml(profile.uuid, name) }
                             ?: return@launch
                         val hp = StandalonePing.parseServerPortFromProxyYaml(yaml) ?: return@launch
-                        val ms = StandalonePing.tcpConnectMs(hp.first, hp.second)
+                        val sni = StandalonePing.parseServerNameFromProxyYaml(yaml)
+                        val ms = StandalonePing.measureHandshakeMs(hp.first, hp.second, sni)
                             .getOrNull()?.toInt() ?: return@launch
                         design.patchStandalonePingResults(profile.uuid, mapOf(name to ms))
                     }
@@ -304,7 +308,8 @@ internal class MainProxyRuntime(private val activity: MainActivity) {
                     val yaml = withProfile { readProxyEntryYaml(profile.uuid, name) }
                         ?: return@launch
                     val hp = StandalonePing.parseServerPortFromProxyYaml(yaml) ?: return@launch
-                    val ms = StandalonePing.tcpConnectMs(hp.first, hp.second)
+                    val sni = StandalonePing.parseServerNameFromProxyYaml(yaml)
+                    val ms = StandalonePing.measureHandshakeMs(hp.first, hp.second, sni)
                         .getOrNull()?.toInt() ?: return@launch
                     design.patchStandalonePingResults(profile.uuid, mapOf(name to ms))
                 } }
@@ -326,17 +331,19 @@ internal class MainProxyRuntime(private val activity: MainActivity) {
             val activeUuid = withProfile { queryActive()?.uuid }
             Log.d("single ping: request $group / $proxy engineReady=$engineReady active=$activeUuid profile=${profile.uuid}")
             if (engineReady && activeUuid == profile.uuid) {
-                // TV v2: same TCP-connect probe as the offline branch, run alongside the
-                // engine's url-test so the row shows handshake latency.
+                // TV v3: full-handshake probe (see pingProfileNodes) so the row
+                // shows a real handshake latency, not a tunnel-faked TCP number.
                 coroutineScope {
                     launch { runSingleProxyHealthCheck(group, proxy) }
                     launch(Dispatchers.IO) {
                         if (StandalonePing.isBuiltinProxyName(proxy)) return@launch
                         val ms = withProfile { readProxyEntryYaml(profile.uuid, proxy) }
-                            ?.let { StandalonePing.parseServerPortFromProxyYaml(it) }
-                            ?.let { hp ->
-                                StandalonePing.tcpConnectMs(hp.first, hp.second)
-                                    .getOrNull()?.toInt()
+                            ?.let { yaml ->
+                                StandalonePing.parseServerPortFromProxyYaml(yaml)?.let { hp ->
+                                    val sni = StandalonePing.parseServerNameFromProxyYaml(yaml)
+                                    StandalonePing.measureHandshakeMs(hp.first, hp.second, sni)
+                                        .getOrNull()?.toInt()
+                                }
                             }
                         if (ms != null) {
                             design.patchStandalonePingResults(profile.uuid, mapOf(proxy to ms))
@@ -344,16 +351,19 @@ internal class MainProxyRuntime(private val activity: MainActivity) {
                     }
                 }
             } else {
-                // Engine not running for this profile: same raw TCP-connect probe
+                // Engine not running for this profile: same full-handshake probe
                 // the offline ping-all uses, narrowed to the tapped node.
                 val ms = if (StandalonePing.isBuiltinProxyName(proxy)) {
                     null
                 } else {
                     withProfile { readProxyEntryYaml(profile.uuid, proxy) }
-                        ?.let { StandalonePing.parseServerPortFromProxyYaml(it) }
-                        ?.let { hp ->
-                            withContext(Dispatchers.IO) {
-                                StandalonePing.tcpConnectMs(hp.first, hp.second).getOrNull()?.toInt()
+                        ?.let { yaml ->
+                            StandalonePing.parseServerPortFromProxyYaml(yaml)?.let { hp ->
+                                withContext(Dispatchers.IO) {
+                                    val sni = StandalonePing.parseServerNameFromProxyYaml(yaml)
+                                    StandalonePing.measureHandshakeMs(hp.first, hp.second, sni)
+                                        .getOrNull()?.toInt()
+                                }
                             }
                         }
                 }

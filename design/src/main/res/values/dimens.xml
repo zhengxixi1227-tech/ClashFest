@@ -106,9 +106,11 @@
     <dimen name="main_bottom_nav_corner_radius">28dp</dimen>
     <dimen name="main_bottom_nav_elevation">8dp</dimen>
     <dimen name="main_bottom_nav_reserved_space">104dp</dimen>
-    <!-- TV only (MainDesignTv): the bottom nav as a left rail, and the empty Home's buttons. -->
-    <dimen name="tv_nav_rail_width">104dp</dimen>
-    <dimen name="tv_nav_rail_item_height">64dp</dimen>
+    <!-- TV only (MainDesignTv): the bottom nav as a left rail, and the empty Home's buttons.
+         TV v3: the rail is a full-height strip at the very left edge, so it is wider and its
+         items are taller with bigger icons/labels (readable from the couch). -->
+    <dimen name="tv_nav_rail_width">140dp</dimen>
+    <dimen name="tv_nav_rail_item_height">84dp</dimen>
     <dimen name="tv_nav_rail_gap">12dp</dimen>
     <dimen name="tv_empty_button_width">280dp</dimen>
     <dimen name="tv_empty_button_height">64dp</dimen>
