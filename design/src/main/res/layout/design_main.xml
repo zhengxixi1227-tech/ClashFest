@@ -306,32 +306,32 @@
 
                 <FrameLayout
                     android:id="@+id/main_power_shell"
-                    android:layout_width="210dp"
-                    android:layout_height="210dp"
+                    android:layout_width="@dimen/main_home_power_shell_size"
+                    android:layout_height="@dimen/main_home_power_shell_size"
                     android:layout_marginTop="12dp"
                     android:clipChildren="false"
                     android:clipToPadding="false">
 
                     <View
                         android:id="@+id/power_halo"
-                        android:layout_width="240dp"
-                        android:layout_height="240dp"
+                        android:layout_width="@dimen/main_home_power_halo_size"
+                        android:layout_height="@dimen/main_home_power_halo_size"
                         android:layout_gravity="center"
                         android:alpha="0.12"
                         android:background="@drawable/bg_power_glow" />
 
                     <View
                         android:id="@+id/power_ring_outer"
-                        android:layout_width="190dp"
-                        android:layout_height="190dp"
+                        android:layout_width="@dimen/main_home_power_ring_outer_size"
+                        android:layout_height="@dimen/main_home_power_ring_outer_size"
                         android:layout_gravity="center"
                         android:alpha="0.0"
                         android:background="@drawable/bg_power_ring" />
 
                     <View
                         android:id="@+id/power_ring_inner"
-                        android:layout_width="174dp"
-                        android:layout_height="174dp"
+                        android:layout_width="@dimen/main_home_power_ring_inner_size"
+                        android:layout_height="@dimen/main_home_power_ring_inner_size"
                         android:layout_gravity="center"
                         android:alpha="0.0"
                         android:background="@drawable/bg_power_ring" />
@@ -339,8 +339,8 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/main_power_card"
                         style="@style/Widget.Material3.Button.IconButton.Filled"
-                        android:layout_width="148dp"
-                        android:layout_height="148dp"
+                        android:layout_width="@dimen/main_home_power_button_size"
+                        android:layout_height="@dimen/main_home_power_button_size"
                         android:layout_gravity="center"
                         android:contentDescription="@string/tap_to_start"
                         android:focusedByDefault="true"
@@ -362,8 +362,8 @@
                     <!-- Dome vignette (deepens the rim → volumetric fill). Connected-only. -->
                     <View
                         android:id="@+id/power_dome"
-                        android:layout_width="148dp"
-                        android:layout_height="148dp"
+                        android:layout_width="@dimen/main_home_power_button_size"
+                        android:layout_height="@dimen/main_home_power_button_size"
                         android:layout_gravity="center"
                         android:alpha="0"
                         android:background="@drawable/bg_power_dome"
@@ -373,8 +373,8 @@
 
                     <View
                         android:id="@+id/power_sheen"
-                        android:layout_width="148dp"
-                        android:layout_height="148dp"
+                        android:layout_width="@dimen/main_home_power_button_size"
+                        android:layout_height="@dimen/main_home_power_button_size"
                         android:layout_gravity="center"
                         android:background="@drawable/bg_power_sheen"
                         android:elevation="14dp"
@@ -384,8 +384,8 @@
                     <!-- Rotating glint (alive light sweep). Connected-only; rotation driven in code. -->
                     <View
                         android:id="@+id/power_sweep"
-                        android:layout_width="148dp"
-                        android:layout_height="148dp"
+                        android:layout_width="@dimen/main_home_power_button_size"
+                        android:layout_height="@dimen/main_home_power_button_size"
                         android:layout_gravity="center"
                         android:alpha="0"
                         android:background="@drawable/bg_power_sweep"
@@ -424,7 +424,7 @@
                 style="@style/AppCard.Filled"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="20dp"
+                android:layout_marginHorizontal="@dimen/main_card_margin_horizontal"
                 android:layout_marginTop="18dp"
                 app:cardBackgroundColor="?attr/colorSurfaceContainer"
                 app:cardCornerRadius="22dp"
@@ -440,7 +440,7 @@
                     <LinearLayout
                         android:id="@+id/main_routing_row"
                         android:layout_width="match_parent"
-                        android:layout_height="64dp"
+                        android:layout_height="@dimen/main_card_row_height"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
@@ -498,7 +498,7 @@
                     <LinearLayout
                         android:id="@+id/main_companion_row"
                         android:layout_width="match_parent"
-                        android:layout_height="64dp"
+                        android:layout_height="@dimen/main_card_row_height"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
@@ -564,7 +564,7 @@
                     <LinearLayout
                         android:id="@+id/main_mode_row"
                         android:layout_width="match_parent"
-                        android:layout_height="64dp"
+                        android:layout_height="@dimen/main_card_row_height"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
                         android:paddingHorizontal="14dp">
@@ -641,7 +641,7 @@
                         android:id="@+id/main_active_profile_row"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:minHeight="64dp"
+                        android:minHeight="@dimen/main_card_row_height"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
@@ -755,7 +755,7 @@
                     <LinearLayout
                         android:id="@+id/main_active_node_row"
                         android:layout_width="match_parent"
-                        android:layout_height="64dp"
+                        android:layout_height="@dimen/main_card_row_height"
                         android:background="?attr/selectableItemBackground"
                         android:clickable="true"
                         android:focusable="true"
@@ -900,6 +900,30 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
+
+            <!-- TV v2: inline node list — connection and node selection on one screen, no
+                 sheet. Same picker content as the bottom sheet, bound in MainDesign (TV only).
+                 Hidden until MainDesign binds the active profile's picker into it. -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/main_inline_nodes_card"
+                style="@style/AppCard.Filled"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/main_inline_nodes_height"
+                android:layout_marginHorizontal="@dimen/main_card_margin_horizontal"
+                android:layout_marginTop="12dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="?attr/colorSurfaceContainer"
+                app:cardCornerRadius="22dp"
+                app:cardElevation="6dp"
+                app:strokeColor="@color/lumen_hairline"
+                app:strokeWidth="1dp">
+
+                <include
+                    android:id="@+id/main_inline_nodes"
+                    layout="@layout/bottom_sheet_proxy_groups"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 

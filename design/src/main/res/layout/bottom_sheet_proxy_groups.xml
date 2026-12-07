@@ -99,133 +99,125 @@
         </HorizontalScrollView>
 
         <!--
-          Search, sort, filter and ping on ONE row. Sort and filter used to be full-width tonal
-          buttons on their own row, labelled with the current selection; as icons they cost 44dp
-          instead of a whole row, and the selection stays legible because a non-default choice
-          tints the icon with colorPrimary (see bindSortFilterIcons).
+          TV v2: search on its own row; the four controls below are text buttons so their
+          purpose is readable on TV (icon-only buttons were illegible at a distance).
+          The button labels are set in code (ProxyPickerSheet.updateControlLabels) and show
+          the current state, e.g. "排序：延迟".
         -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="44dp"
             android:layout_marginTop="10dp"
+            android:background="@drawable/bg_proxy_search_pill"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginEnd="10dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_baseline_search"
+                app:tint="?attr/colorOnSurfaceVariant" />
+
+            <EditText
+                android:id="@+id/proxy_sheet_search"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@null"
+                android:hint="@string/profile_proxy_search_hint"
+                android:imeOptions="actionSearch"
+                android:inputType="text"
+                android:maxLines="1"
+                android:paddingHorizontal="0dp"
+                android:paddingVertical="0dp"
+                android:textAppearance="@style/TextAppearance.App.BodyMedium"
+                android:textColor="?attr/colorOnSurface"
+                android:textColorHint="?attr/colorOnSurfaceVariant" />
+
+            <ImageView
+                android:id="@+id/proxy_sheet_search_clear"
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginStart="6dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/profile_proxy_search_clear"
+                android:focusable="true"
+                android:src="@drawable/ic_baseline_close"
+                android:visibility="gone"
+                app:tint="?attr/colorOnSurfaceVariant" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/proxy_sheet_controls_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <LinearLayout
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/proxy_sheet_sort_button"
+                style="@style/AppButton.Tonal"
                 android:layout_width="0dp"
                 android:layout_height="44dp"
                 android:layout_weight="1"
-                android:background="@drawable/bg_proxy_search_pill"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="14dp">
-
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_marginEnd="10dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_baseline_search"
-                    app:tint="?attr/colorOnSurfaceVariant" />
-
-                <EditText
-                    android:id="@+id/proxy_sheet_search"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:background="@null"
-                    android:hint="@string/profile_proxy_search_hint"
-                    android:imeOptions="actionSearch"
-                    android:inputType="text"
-                    android:maxLines="1"
-                    android:paddingHorizontal="0dp"
-                    android:paddingVertical="0dp"
-                    android:textAppearance="@style/TextAppearance.App.BodyMedium"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textColorHint="?attr/colorOnSurfaceVariant" />
-
-                <ImageView
-                    android:id="@+id/proxy_sheet_search_clear"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:layout_marginStart="6dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:clickable="true"
-                    android:contentDescription="@string/profile_proxy_search_clear"
-                    android:focusable="true"
-                    android:src="@drawable/ic_baseline_close"
-                    android:visibility="gone"
-                    app:tint="?attr/colorOnSurfaceVariant" />
-            </LinearLayout>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/proxy_sheet_sort_button"
-                style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
-                android:layout_marginStart="6dp"
                 android:contentDescription="@string/profile_proxy_sort"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                app:icon="@drawable/ic_baseline_swap_vert"
-                app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                app:iconSize="20dp"
-                app:iconTint="?attr/colorOnSurfaceVariant" />
+                android:ellipsize="end"
+                android:foreground="@drawable/focus_ring"
+                android:maxLines="1"
+                android:text="@string/profile_proxy_sort"
+                android:textAppearance="@style/TextAppearance.App.LabelLarge" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/proxy_sheet_filter_button"
-                style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
-                android:layout_width="44dp"
+                style="@style/AppButton.Tonal"
+                android:layout_width="0dp"
                 android:layout_height="44dp"
                 android:layout_marginStart="6dp"
+                android:layout_weight="1"
                 android:contentDescription="@string/profile_proxy_filter"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                app:icon="@drawable/ic_baseline_filter_list"
-                app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                app:iconSize="20dp"
-                app:iconTint="?attr/colorOnSurfaceVariant" />
+                android:ellipsize="end"
+                android:foreground="@drawable/focus_ring"
+                android:maxLines="1"
+                android:text="@string/profile_proxy_filter"
+                android:textAppearance="@style/TextAppearance.App.LabelLarge" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/proxy_sheet_layout_button"
-                style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
-                android:layout_width="44dp"
+                style="@style/AppButton.Tonal"
+                android:layout_width="0dp"
                 android:layout_height="44dp"
                 android:layout_marginStart="6dp"
+                android:layout_weight="1"
                 android:contentDescription="@string/proxy_layout_show_dropdown"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                app:icon="@drawable/ic_view_dropdown"
-                app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                app:iconSize="20dp"
-                app:iconTint="?attr/colorOnSurfaceVariant" />
+                android:ellipsize="end"
+                android:foreground="@drawable/focus_ring"
+                android:maxLines="1"
+                android:text="@string/proxy_layout_show_dropdown"
+                android:textAppearance="@style/TextAppearance.App.LabelLarge" />
 
             <FrameLayout
                 android:id="@+id/proxy_sheet_ping_slot"
-                android:layout_width="44dp"
+                android:layout_width="0dp"
                 android:layout_height="44dp"
-                android:layout_marginStart="6dp">
+                android:layout_marginStart="6dp"
+                android:layout_weight="1">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/proxy_sheet_ping_button"
-                    style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
-                    android:layout_width="44dp"
-                    android:layout_height="44dp"
+                    style="@style/AppButton.Tonal"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
                     android:contentDescription="@string/profile_ping_all_short"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:icon="@drawable/ic_speedometer_ping"
-                    app:iconGravity="textStart"
-                    app:iconPadding="0dp"
-                    app:iconSize="20dp"
-                    app:iconTint="?attr/colorPrimary" />
+                    android:ellipsize="end"
+                    android:foreground="@drawable/focus_ring"
+                    android:maxLines="1"
+                    android:text="@string/profile_ping_all_short"
+                    android:textAppearance="@style/TextAppearance.App.LabelLarge" />
 
                 <ProgressBar
                     android:id="@+id/proxy_sheet_ping_progress"

@@ -462,6 +462,7 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
             binding.profilesTabEmpty.visibility = if (profiles.isEmpty()) View.VISIBLE else View.GONE
             val tabUpdatable = profiles.any { it.imported && it.type != Profile.Type.File }
             binding.profilesTabUpdate.visibility = if (tabUpdatable) View.VISIBLE else View.GONE
+            bindInlinePickerIfNeeded()
         }
     }
 
@@ -504,7 +505,34 @@ class MainDesign(context: Context) : Design<MainDesign.Request>(context) {
                 uiStore.proxyExcludeNotSelectable,
             )
             tabProfileAdapter.setExpandedUuids(tabExpandedProfileUuids.toSet())
+            bindInlinePickerIfNeeded()
         }
+    }
+
+    /**
+     * TV v2: bind the node picker into the Home screen's inline list (connection + node
+     * selection on one screen, no sheet). TV only. Binds the active profile when its groups
+     * are loaded; if they are not loaded yet, expands the profile and asks for a load — the
+     * next patchProxyGroups call binds it then. Detaches when there is no active profile.
+     * Called from [patchProfiles] and [patchProxyGroups] (main thread).
+     */
+    private fun bindInlinePickerIfNeeded() {
+        if (!context.isTelevision()) return
+        val profile = activeProfileForQuickActions?.takeIf { it.imported }
+        if (profile == null) {
+            profileAdapter.detachInlinePicker()
+            binding.mainInlineNodesCard.visibility = View.GONE
+            return
+        }
+        if (!profileAdapter.hasProxyGroupsFor(profile)) {
+            if (expandedProfileUuids.add(profile.uuid)) {
+                profileAdapter.setExpandedUuids(expandedProfileUuids.toSet())
+                profileExpandChanged.trySend(Unit)
+            }
+            return
+        }
+        profileAdapter.bindInlinePickerIfNeeded(binding.mainInlineNodes, profile)
+        binding.mainInlineNodesCard.visibility = View.VISIBLE
     }
 
     suspend fun patchGroupSelections(selections: Map<String, String>) {

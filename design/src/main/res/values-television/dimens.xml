@@ -7,9 +7,20 @@
 
     <!-- Node rows in the TV side panel are one line (name + protocol chips, see
          ProxyPickerSheet.inlineNodeRowMeta), so they can be compact and still read from the sofa. -->
-    <dimen name="proxy_node_row_min_height">46dp</dimen>
-    <dimen name="proxy_node_row_padding_vertical">5dp</dimen>
+    <!-- TV v2: denser node rows so more nodes fit on one screen. -->
+    <dimen name="proxy_node_row_min_height">40dp</dimen>
+    <dimen name="proxy_node_row_padding_vertical">3dp</dimen>
     <dimen name="proxy_group_segment_min_height">30dp</dimen>
+
+    <!-- TV v2: smaller home power orb so the screen feels less empty/spacious. -->
+    <dimen name="main_home_power_shell_size">150dp</dimen>
+    <dimen name="main_home_power_button_size">104dp</dimen>
+    <dimen name="main_home_power_halo_size">170dp</dimen>
+    <dimen name="main_home_power_ring_outer_size">135dp</dimen>
+    <dimen name="main_home_power_ring_inner_size">124dp</dimen>
+    <!-- TV v2: tighter home card rows and margins. -->
+    <dimen name="main_card_row_height">56dp</dimen>
+    <dimen name="main_card_margin_horizontal">16dp</dimen>
 
     <!-- Keeps the empty-state focus ring inside the 16dp content column, like the rule rows. -->
     <dimen name="rules_hub_empty_margin_horizontal">16dp</dimen>

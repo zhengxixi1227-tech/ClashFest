@@ -348,15 +348,25 @@ internal class ProxySelectionResolver(private val adapter: ProfileAdapter) {
         }
     }
 
+    /**
+     * TV v2: the engine's url-test reports a failed probe as [Int.MAX_VALUE]; treat that as
+     * "no result" so a failed node sorts last and renders "—" instead of a huge fake delay.
+     */
+    private fun validDelay(delay: Int): Int =
+        if (delay == Int.MAX_VALUE) -1 else delay
+
     internal fun resolveProxyDelay(uuid: UUID, proxy: Proxy): Int {
         val key = "${uuid}|${proxy.name}"
         val standalone = adapter.standalonePingDelays[key]
         val nested = nestedGroupDelay(uuid, proxy.name)
+        // TV v2: the standalone TCP-connect probe (handshake only, like the original TV proxy)
+        // is what the row displays, so it wins over the engine's full-HTTP-GET url-test delay.
+        // The engine test still runs for auto-select; it is only deprioritised for display.
         return when {
-            proxy.delay >= 0 -> proxy.delay
-            nested >= 0 -> nested
             standalone != null -> standalone
-            else -> proxy.delay
+            validDelay(proxy.delay) >= 0 -> validDelay(proxy.delay)
+            nested >= 0 -> nested
+            else -> -1
         }
     }
 
@@ -368,14 +378,16 @@ internal class ProxySelectionResolver(private val adapter: ProfileAdapter) {
 
             adapter.proxyDetails[groupName]?.let { group ->
                 val selectedDelay = group.proxies
-                    .firstOrNull { it.name == group.now && it.delay >= 0 }
+                    .firstOrNull { it.name == group.now }
                     ?.delay
+                    ?.let(::validDelay)
+                    ?.takeIf { it >= 0 }
                 if (selectedDelay != null) return selectedDelay
 
                 return group.proxies.asSequence()
                     .map { proxy ->
                         when {
-                            proxy.delay >= 0 -> proxy.delay
+                            validDelay(proxy.delay) >= 0 -> validDelay(proxy.delay)
                             proxy.name in adapter.proxyDetails -> resolve(proxy.name)
                             else -> adapter.standalonePingDelays["$uuid|${proxy.name}"] ?: -1
                         }

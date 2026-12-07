@@ -263,7 +263,31 @@ internal class MainProxyRuntime(private val activity: MainActivity) {
                 val jobs = groupsToRefresh.map { groupName ->
                     launch { runPerProxyHealthCheck(groupName, testUrl) }
                 }
+                // TV v2: run the raw TCP-connect probe (handshake only, like the original TV
+                // proxy) alongside the engine's full-HTTP-GET url-test. The TCP number is
+                // what the node rows display (see ProxySelectionResolver), so the user sees
+                // handshake latency (~40–70ms) instead of full-GET latency. The engine test
+                // still runs — it drives auto-select.
+                val tcpTargets = linkedSetOf<String>()
+                tcpTargets += nodeNames
+                for (detail in primed.values) {
+                    for (proxy in detail.proxies) {
+                        if (!proxy.type.group) tcpTargets += proxy.name
+                    }
+                }
+                val tcpJobs = tcpTargets.map { name ->
+                    launch(Dispatchers.IO) {
+                        if (StandalonePing.isBuiltinProxyName(name)) return@launch
+                        val yaml = withProfile { readProxyEntryYaml(profile.uuid, name) }
+                            ?: return@launch
+                        val hp = StandalonePing.parseServerPortFromProxyYaml(yaml) ?: return@launch
+                        val ms = StandalonePing.tcpConnectMs(hp.first, hp.second)
+                            .getOrNull()?.toInt() ?: return@launch
+                        design.patchStandalonePingResults(profile.uuid, mapOf(name to ms))
+                    }
+                }
                 jobs.forEach { it.join() }
+                tcpJobs.forEach { it.join() }
                 // Closing refresh captures `now` / `alive` fields the per-proxy
                 // push doesn't carry, plus any auto-group selection that the
                 // engine's url-test logic flipped after the ping cycle.
@@ -302,7 +326,23 @@ internal class MainProxyRuntime(private val activity: MainActivity) {
             val activeUuid = withProfile { queryActive()?.uuid }
             Log.d("single ping: request $group / $proxy engineReady=$engineReady active=$activeUuid profile=${profile.uuid}")
             if (engineReady && activeUuid == profile.uuid) {
-                runSingleProxyHealthCheck(group, proxy)
+                // TV v2: same TCP-connect probe as the offline branch, run alongside the
+                // engine's url-test so the row shows handshake latency.
+                coroutineScope {
+                    launch { runSingleProxyHealthCheck(group, proxy) }
+                    launch(Dispatchers.IO) {
+                        if (StandalonePing.isBuiltinProxyName(proxy)) return@launch
+                        val ms = withProfile { readProxyEntryYaml(profile.uuid, proxy) }
+                            ?.let { StandalonePing.parseServerPortFromProxyYaml(it) }
+                            ?.let { hp ->
+                                StandalonePing.tcpConnectMs(hp.first, hp.second)
+                                    .getOrNull()?.toInt()
+                            }
+                        if (ms != null) {
+                            design.patchStandalonePingResults(profile.uuid, mapOf(proxy to ms))
+                        }
+                    }
+                }
             } else {
                 // Engine not running for this profile: same raw TCP-connect probe
                 // the offline ping-all uses, narrowed to the tapped node.

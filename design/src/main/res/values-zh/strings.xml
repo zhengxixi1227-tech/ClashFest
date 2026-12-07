@@ -963,6 +963,11 @@
     <string name="profile_proxy_filter_available">可用</string>
     <string name="profile_proxy_filter_current">当前分组</string>
     <string name="profile_proxy_filter_provider">来源:%1$s</string>
+    <string name="proxy_sheet_sort_prefix">排序：</string>
+    <string name="proxy_sheet_filter_prefix">筛选：</string>
+    <string name="proxy_sheet_layout_prefix">布局：</string>
+    <string name="proxy_sheet_layout_tabs_short">标签页</string>
+    <string name="proxy_sheet_layout_dropdown_short">下拉</string>
     <string name="profile_proxy_filter_selected">已选</string>
     <string name="profile_proxy_search_hint">搜索节点或分组</string>
     <string name="profile_proxy_sort">节点排序</string>

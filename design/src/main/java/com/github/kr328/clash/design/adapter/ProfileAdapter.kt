@@ -11,6 +11,7 @@ import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.util.FlagParser
 import com.github.kr328.clash.design.databinding.AdapterProfileBinding
+import com.github.kr328.clash.design.databinding.BottomSheetProxyGroupsBinding
 import com.github.kr328.clash.design.model.ProfilePageState
 import com.github.kr328.clash.design.util.isTelevision
 import com.github.kr328.clash.design.util.layoutInflater
@@ -38,6 +39,12 @@ class ProfileAdapter(
     /** The user's own picker layout choice ("tabs" / "dropdown"), "" when never toggled. */
     private val readProxyGroupLayout: () -> String = { "" },
     internal val writeProxyGroupLayout: (String) -> Unit = {},
+    /** TV v2: the user's own picker sort choice ("config" / "delay" / "name"), "" when never set. */
+    private val readPickerSort: () -> String = { "" },
+    internal val writePickerSort: (String) -> Unit = {},
+    /** TV v2: the user's own picker filter choice, "" when never set. */
+    private val readPickerFilter: () -> String = { "" },
+    internal val writePickerFilter: (String) -> Unit = {},
     /** The node picker opened for this profile: the host fetches every group's choice (one call). */
     internal val onPickerOpened: (Profile) -> Unit = {},
 ) : RecyclerView.Adapter<ProfileAdapter.Holder>() {
@@ -638,6 +645,38 @@ class ProfileAdapter(
     fun showProxySheet(context: Context, profile: Profile) {
         proxyPicker.showProxySheet(context, profile)
     }
+
+    /**
+     * TV v2: bind the node picker into the Home screen's inline list (same content as the sheet,
+     * no dialog). No-op when already bound to this profile; detaches the previous profile first.
+     */
+    internal fun bindInlinePickerIfNeeded(
+        sheet: BottomSheetProxyGroupsBinding,
+        profile: Profile,
+    ) {
+        proxyPicker.bindInlinePickerIfNeeded(sheet, profile)
+    }
+
+    /** TV v2: tear down the inline picker binding (profile gone / switching profiles). */
+    internal fun detachInlinePicker() {
+        proxyPicker.detachInlinePicker()
+    }
+
+    /** TV v2: move D-pad focus to the selected node in the inline list, if it is bound. */
+    internal fun focusInlineSelectedNode(): Boolean =
+        proxyPicker.focusInlineSelectedNode()
+
+    /** TV v2: the persisted picker sort ("config" / "delay" / "name"), "" when never set. */
+    internal fun pickerSortStored(): String = readPickerSort()
+
+    /** TV v2: persist the picker sort the user chose. */
+    internal fun setPickerSortStored(value: String) = writePickerSort(value)
+
+    /** TV v2: the persisted picker filter, "" when never set. */
+    internal fun pickerFilterStored(): String = readPickerFilter()
+
+    /** TV v2: persist the picker filter the user chose. */
+    internal fun setPickerFilterStored(value: String) = writePickerFilter(value)
 
     /** Overrides the card's side margins (the layout's 20dp) when set, e.g. for a grid. */
     var cardMarginHorizontal: Int? = null

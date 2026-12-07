@@ -16,6 +16,18 @@
     <dimen name="proxy_node_row_padding_vertical">9dp</dimen>
     <dimen name="proxy_group_segment_min_height">34dp</dimen>
 
+    <!-- TV v2: home power orb sizes (design_main.xml). TV overrides shrink them. -->
+    <dimen name="main_home_power_shell_size">210dp</dimen>
+    <dimen name="main_home_power_button_size">148dp</dimen>
+    <dimen name="main_home_power_halo_size">240dp</dimen>
+    <dimen name="main_home_power_ring_outer_size">190dp</dimen>
+    <dimen name="main_home_power_ring_inner_size">174dp</dimen>
+    <!-- Home card row height / card side margin (design_main.xml). TV overrides tighten them. -->
+    <dimen name="main_card_row_height">64dp</dimen>
+    <dimen name="main_card_margin_horizontal">20dp</dimen>
+    <!-- TV v2: fixed height of the inline node list card on the TV home screen. -->
+    <dimen name="main_inline_nodes_height">400dp</dimen>
+
     <!--  Toolbar  -->
     <dimen name="main_toolbar_padding_horizontal">10dp</dimen>
     <dimen name="toolbar_height">42dp</dimen>

@@ -520,6 +520,11 @@ Presets only change <b>where</b> files are downloaded from (CDN / host). It is s
     <string name="profile_proxy_filter_selected">Selected</string>
     <string name="profile_proxy_filter_available">Available</string>
     <string name="profile_proxy_filter_provider">Source: %1$s</string>
+    <string name="proxy_sheet_sort_prefix">Sort: </string>
+    <string name="proxy_sheet_filter_prefix">Filter: </string>
+    <string name="proxy_sheet_layout_prefix">Layout: </string>
+    <string name="proxy_sheet_layout_tabs_short">Tabs</string>
+    <string name="proxy_sheet_layout_dropdown_short">List</string>
     <string name="profile_proxy_empty_filtered">No matching nodes. Clear search or filters.</string>
     <string name="proxy_sheet_active_subscription">Active subscription</string>
     <string name="proxy_sheet_group_label">Proxy group</string>

@@ -625,6 +625,11 @@
     <string name="profile_proxy_filter_selected">Выбранные</string>
     <string name="profile_proxy_filter_available">Доступные</string>
     <string name="profile_proxy_filter_provider">Источник: %1$s</string>
+    <string name="proxy_sheet_sort_prefix">Сорт.: </string>
+    <string name="proxy_sheet_filter_prefix">Фильтр: </string>
+    <string name="proxy_sheet_layout_prefix">Вид: </string>
+    <string name="proxy_sheet_layout_tabs_short">Вкладки</string>
+    <string name="proxy_sheet_layout_dropdown_short">Список</string>
     <string name="profile_proxy_empty_filtered">Нет подходящих узлов. Очистите поиск или фильтры.</string>
     <string name="proxy_sheet_active_subscription">Активная подписка</string>
     <string name="proxy_sheet_group_label">Группа прокси</string>

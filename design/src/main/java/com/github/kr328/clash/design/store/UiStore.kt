@@ -170,6 +170,25 @@ class UiStore(context: Context) {
         defaultValue = ""
     )
 
+    /**
+     * TV v2: node-picker sort the user chose ("config" / "delay" / "name"). Default is "delay"
+     * so the list opens ordered by latency, lowest first. Persisted so one tap sticks across
+     * sheet opens, inline rebinds and restarts (previously a local variable, reset every open).
+     */
+    var proxyPickerSort: String by store.string(
+        key = "proxy_picker_sort",
+        defaultValue = "delay"
+    )
+
+    /**
+     * TV v2: node-picker filter the user chose ("all" / "current" / "selected" / "available" /
+     * "provider:<name>"). Persisted alongside [proxyPickerSort] for the same reason.
+     */
+    var proxyPickerFilter: String by store.string(
+        key = "proxy_picker_filter",
+        defaultValue = "current"
+    )
+
     var proxyLastGroup: String by store.string(
         key = "proxy_last_group",
         defaultValue = ""

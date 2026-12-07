@@ -35,6 +35,10 @@ internal fun MainDesign.createHomeProfileAdapter(): ProfileAdapter = ProfileAdap
     expandOnProfileClick = true,
     readProxyGroupLayout = { uiStore.proxyGroupLayout },
     writeProxyGroupLayout = { uiStore.proxyGroupLayout = it },
+    readPickerSort = { uiStore.proxyPickerSort },
+    writePickerSort = { uiStore.proxyPickerSort = it },
+    readPickerFilter = { uiStore.proxyPickerFilter },
+    writePickerFilter = { uiStore.proxyPickerFilter = it },
     onPickerOpened = { profilePickerOpened.trySend(it) },
 )
 
@@ -61,6 +65,10 @@ internal fun MainDesign.createTabProfileAdapter(): ProfileAdapter = ProfileAdapt
     showActivateButton = false,
     readProxyGroupLayout = { uiStore.proxyGroupLayout },
     writeProxyGroupLayout = { uiStore.proxyGroupLayout = it },
+    readPickerSort = { uiStore.proxyPickerSort },
+    writePickerSort = { uiStore.proxyPickerSort = it },
+    readPickerFilter = { uiStore.proxyPickerFilter },
+    writePickerFilter = { uiStore.proxyPickerFilter = it },
 )
 
 internal fun MainDesign.createTabItemTouchHelper(): androidx.recyclerview.widget.ItemTouchHelper =
@@ -155,6 +163,10 @@ private fun MainDesign.toggleTabProfileExpand(profile: Profile) {
  * Node-row entry to the proxy picker (redesign 1.0). Unlike a bare [openProxySheetWhenReady],
  * this first ensures the profile's proxy groups are loaded (the same load `toggleProfileExpand`
  * triggers) so the sheet isn't empty; then opens it. Does not toggle the card's expand state.
+ *
+ * TV v2: the node list is inline on the Home screen, so a tap focuses the inline list
+ * instead of opening the sheet. Falls back to the sheet when the inline list cannot be
+ * bound (e.g. groups still loading after retries).
  */
 internal fun MainDesign.openNodePicker(profile: Profile) {
     if (!profile.imported) return
@@ -163,7 +175,24 @@ internal fun MainDesign.openNodePicker(profile: Profile) {
         profileAdapter.setExpandedUuids(expandedProfileUuids.toSet())
         profileExpandChanged.trySend(Unit)
     }
+    if (context.isTelevision()) {
+        if (profileAdapter.focusInlineSelectedNode()) return
+        focusInlineWhenReady(profile)
+        return
+    }
     openProxySheetWhenReady(profile)
+}
+
+/** TV v2: retry focusing the inline list until it is bound (groups loaded), then give up to the sheet. */
+private fun MainDesign.focusInlineWhenReady(profile: Profile, attempt: Int = 0) {
+    if (profileAdapter.focusInlineSelectedNode()) return
+    if (attempt >= 6) {
+        openProxySheetWhenReady(profile)
+        return
+    }
+    binding.profileList.postDelayed({
+        focusInlineWhenReady(profile, attempt + 1)
+    }, 400L)
 }
 
 private fun MainDesign.openProxySheetWhenReady(profile: Profile, attempt: Int = 0) {
