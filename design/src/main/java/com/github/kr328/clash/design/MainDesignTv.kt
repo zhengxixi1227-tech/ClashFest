@@ -22,6 +22,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import android.widget.LinearLayout
 import com.github.kr328.clash.design.MainDesign.MainTab
+import com.github.kr328.clash.design.MainDesign.Request
 import com.github.kr328.clash.design.adapter.dp
 import com.github.kr328.clash.design.util.isTelevision
 import com.github.kr328.clash.design.util.resolveThemedColor
