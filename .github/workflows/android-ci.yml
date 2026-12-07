@@ -73,7 +73,29 @@ jobs:
       - name: Populate embedded Root CA bundle
         run: bash .github/scripts/populate-ca-bundle.sh
 
+      # TV v3: pinned debug keystore. The DEBUG_KEYSTORE_BASE64 secret holds the base64 of
+      # the persistent debug keystore (generated 2026-12-07, SHA-256 0B:A4:A1:11:...:FA:A1:7E,
+      # valid to 2054; the file itself is never committed — AGENTS.md §9). The build reads
+      # debug.keystore at the repo root (see signingConfigs in build.gradle.kts) and uses it
+      # for the debug build type, so v3 -> v4 upgrades in place instead of needing a fresh
+      # install. If the secret is missing the step fails loudly (a silent fallback to a
+      # fresh AGP keystore would silently break in-place upgrades again).
+      - name: Restore pinned debug keystore
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$DEBUG_KEYSTORE_BASE64" ]; then
+            echo "DEBUG_KEYSTORE_BASE64 secret is not set — refusing to build with a throwaway keystore."
+            exit 1
+          fi
+          echo "$DEBUG_KEYSTORE_BASE64" | base64 -d > debug.keystore
+          keytool -list -keystore debug.keystore -storepass "${{ secrets.DEBUG_KEYSTORE_PASSWORD }}" -alias "${{ secrets.DEBUG_KEY_ALIAS }}" -v | grep "SHA256"
+
       - name: Build Alpha Debug APK
+        env:
+          DEBUG_KEYSTORE_PASSWORD: ${{ secrets.DEBUG_KEYSTORE_PASSWORD }}
+          DEBUG_KEY_ALIAS: ${{ secrets.DEBUG_KEY_ALIAS }}
+          DEBUG_KEY_PASSWORD: ${{ secrets.DEBUG_KEY_PASSWORD }}
         run: ./gradlew assembleAlphaDebug
 
       - name: Upload APK artifact
